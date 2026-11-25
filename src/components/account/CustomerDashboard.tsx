@@ -11,6 +11,7 @@ import {
   Eye,
   X,
   AlertCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -24,6 +25,7 @@ interface CustomerDashboardProps {
   onSelectProduct: (p: Product) => void;
   onBackToShop: () => void;
   onOpenAuth?: () => void;
+  onOpenAdmin?: () => void;
 }
 
 interface TrackedOrderSummary {
@@ -42,8 +44,9 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
   onSelectProduct,
   onBackToShop,
   onOpenAuth,
+  onOpenAdmin,
 }) => {
-  const { user, userProfile, signOut, savedAddress, updateUserProfile, getIdToken } = useAuth();
+  const { user, userProfile, isAdmin, adminVerified, signOut, savedAddress, updateUserProfile, getIdToken } = useAuth();
   const { wishlistIds, toggleWishlist } = useWishlist();
   const { products } = useStore();
 
@@ -237,11 +240,11 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
       } else {
         setTrackError(
           data?.error ||
-            'Order not found. Please verify your Order Number and Phone Number or contact Helpline: 0328-0547200.'
+            'Order not found. Please verify your Order Number and Phone Number or contact Helpline: 03284454746.'
         );
       }
     } catch {
-      setTrackError('Unable to retrieve tracking information right now. Please contact 0328-0547200.');
+      setTrackError('Unable to retrieve tracking information right now. Please contact 03284454746.');
     } finally {
       setIsSearchingTrack(false);
     }
@@ -269,13 +272,24 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
         </div>
 
         {user ? (
-          <button
-            onClick={() => signOut()}
-            className="px-4 py-2 rounded-xl border border-gray-300 hover:border-red-500 hover:text-red-600 text-xs font-semibold flex items-center justify-center gap-2 transition shrink-0 self-start sm:self-auto"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+            {isAdmin && adminVerified && onOpenAdmin && (
+              <button
+                onClick={onOpenAdmin}
+                className="px-4 py-2 rounded-xl bg-[#C5A059] hover:bg-[#B88E3E] text-[#1F1C1A] text-xs font-bold flex items-center justify-center gap-2 transition shadow-sm"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Admin Panel</span>
+              </button>
+            )}
+            <button
+              onClick={() => signOut()}
+              className="px-4 py-2 rounded-xl border border-gray-300 hover:border-red-500 hover:text-red-600 text-xs font-semibold flex items-center justify-center gap-2 transition"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
+          </div>
         ) : (
           onOpenAuth && (
             <button
@@ -609,7 +623,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
 
               <div className="pt-2 border-t border-[#EADBCE]">
                 <a
-                  href={`https://wa.me/923280547200?text=${encodeURIComponent(
+                  href={`https://wa.me/923284454746?text=${encodeURIComponent(
                     `Assalam-o-Alaikum NOOR STUDIO, I am inquiring about Order #${trackedOrder.orderNumber}.`
                   )}`}
                   target="_blank"

@@ -13,13 +13,14 @@ import firebaseConfig from '../../firebase-applet-config.json';
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
 /* CRITICAL: The app will break without the firestoreDatabaseId argument.
-   Use experimentalAutoDetectLongPolling so WebChannel is used when supported and long polling activates automatically behind restrictive proxies. */
+   Force long-polling so responses close immediately and do not hang behind buffering proxies, antivirus software, or restricted iframes/networks. */
 function createFirestoreDb(): Firestore {
   try {
     return initializeFirestore(
       app,
       {
-        experimentalAutoDetectLongPolling: true,
+        experimentalForceLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 15 },
         ignoreUndefinedProperties: true,
       },
       firebaseConfig.firestoreDatabaseId
@@ -80,8 +81,11 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Validate Connection on Boot
+// Validate Connection on Boot (only when browser reports online)
 async function testConnection() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {

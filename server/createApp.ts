@@ -99,7 +99,7 @@ export function generateOrderEmailHtml(order: any) {
                   <div style="background-color: #F7F4EE; border-left: 4px solid #C5A059; padding: 14px 16px; border-radius: 6px; margin-bottom: 20px;">
                     <p style="margin: 0; font-size: 14px; font-weight: bold; color: #1F1C1A;">Assalam-o-Alaikum, ${order.customer?.fullName || 'Valued Patron'}!</p>
                     <p style="margin: 6px 0 0 0; font-size: 12px; color: #5A524C; line-height: 1.5;">
-                      Shukriya for choosing <strong>NOOR STUDIO</strong>. We have received your order <strong>#${order.orderNumber}</strong>. Your artisanal ensemble is being prepared for nationwide dispatch via <strong>PostEx Express Courier (Cash on Delivery)</strong>.
+                      Shukriya for choosing <strong>NOOR STUDIO</strong>. We have received your order <strong>#${order.orderNumber}</strong>. Your artisanal ensemble is being prepared for nationwide dispatch via <strong>PostEx Express Courier (Cash on Delivery — 7 to 10 working days)</strong>.
                     </p>
                   </div>
                   <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 16px;">
@@ -160,7 +160,7 @@ export function generateOrderEmailHtml(order: any) {
                       <strong>${order.customer?.fullName || 'Valued Customer'}</strong><br/>
                       ${order.customer?.address || 'Pakistan'}<br/>
                       ${order.customer?.city || 'Pakistan'} ${order.customer?.postalCode ? `(${order.customer.postalCode})` : ''}<br/>
-                      <strong>Phone / WhatsApp:</strong> ${order.customer?.phone || '0328-0547200'}<br/>
+                      <strong>Phone / WhatsApp:</strong> ${order.customer?.phone || '03284454746'}<br/>
                       <strong>Email:</strong> ${order.customer?.email || 'N/A'}
                     </p>
                   </div>
@@ -169,7 +169,7 @@ export function generateOrderEmailHtml(order: any) {
               <tr>
                 <td style="background-color: #FAF8F5; border-top: 1px solid #EADBCE; padding: 18px 24px; text-align: center; font-size: 11px; color: #8C827A; line-height: 1.5;">
                   <p style="margin: 0 0 4px 0;"><strong>NOOR STUDIO</strong> • Gulberg III, Lahore, Pakistan</p>
-                  <p style="margin: 0;">Official Helpline: 0328-0547200 • Email: noorstudio16mpa@gmail.com</p>
+                  <p style="margin: 0;">Official Helpline: 03284454746 • Email: noorstudio16mpa@gmail.com</p>
                 </td>
               </tr>
             </table>

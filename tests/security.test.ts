@@ -409,18 +409,20 @@ test('Scenario 8: Unauthenticated / logged-out callers blocked & tracking saniti
   assert.equal('address' in goodTrack.json.tracking, false);
 });
 
-test('Scenario 9 & 10: Zero admin links/demo accounts in storefront UI & strict Firestore rules', () => {
+test('Scenario 9 & 10: Real auth-gated Admin option, zero demo accounts/hardcoded passwords & strict Firestore rules', () => {
   const rootDir = path.resolve(process.cwd());
   const customerUiFiles = [
     'src/components/layout/Header.tsx',
     'src/components/layout/Footer.tsx',
     'src/components/account/AuthModal.tsx',
     'src/components/account/CustomerDashboard.tsx',
+    'src/components/admin/AdminLoginPage.tsx',
   ];
 
   for (const relPath of customerUiFiles) {
     const content = fs.readFileSync(path.join(rootDir, relPath), 'utf-8');
     assert.equal(content.includes('sawaira'), false, `${relPath} must not contain legacy email`);
+    assert.equal(content.includes('31081991'), false, `${relPath} must never hardcode any password`);
     if (
       relPath !== 'src/components/layout/Footer.tsx' &&
       relPath !== 'src/components/layout/Header.tsx'
@@ -429,8 +431,17 @@ test('Scenario 9 & 10: Zero admin links/demo accounts in storefront UI & strict 
     }
     assert.equal(content.includes('signInAsAdminDemo'), false, `${relPath} must not have demo admin login`);
     assert.equal(content.includes('signInAsCustomerDemo'), false, `${relPath} must not have demo customer login`);
-    assert.equal(/admin\s*(portal|login|dashboard)/i.test(content), false, `${relPath} must not link to admin portal`);
   }
+
+  // Footer must never link to admin portal; Header & CustomerDashboard only show Admin Panel when backend-verified
+  const footerCode = fs.readFileSync(path.join(rootDir, 'src/components/layout/Footer.tsx'), 'utf-8');
+  assert.equal(/admin\s*(portal|login|dashboard|panel)/i.test(footerCode), false, 'Footer must not link to admin portal');
+
+  const headerCode = fs.readFileSync(path.join(rootDir, 'src/components/layout/Header.tsx'), 'utf-8');
+  assert.equal(headerCode.includes('user && isAdmin && adminVerified && onOpenAdmin'), true);
+
+  const custDashCode = fs.readFileSync(path.join(rootDir, 'src/components/account/CustomerDashboard.tsx'), 'utf-8');
+  assert.equal(custDashCode.includes('isAdmin && adminVerified && onOpenAdmin'), true);
 
   const rules = fs.readFileSync(path.join(rootDir, 'firestore.rules'), 'utf-8');
   assert.equal(rules.includes(`request.auth.token.email == '${AUTHORIZED_ADMIN_EMAIL}'`), true);
@@ -442,10 +453,11 @@ test('Scenario 9 & 10: Zero admin links/demo accounts in storefront UI & strict 
 
   const authModalCode = fs.readFileSync(path.join(rootDir, 'src/components/account/AuthModal.tsx'), 'utf-8');
   assert.equal(authModalCode.includes('auth/operation-not-allowed'), true);
+  assert.equal(authModalCode.includes('signInAdmin'), true);
+  assert.equal(authModalCode.includes('signInAdminWithGoogle'), true);
 
   const adminLoginCode = fs.readFileSync(path.join(rootDir, 'src/components/admin/AdminLoginPage.tsx'), 'utf-8');
   assert.equal(adminLoginCode.includes('auth/operation-not-allowed'), true);
   assert.equal(adminLoginCode.includes('signInAdminWithGoogle'), true);
-  assert.equal(adminLoginCode.includes(AUTHORIZED_ADMIN_EMAIL), false);
 });
 

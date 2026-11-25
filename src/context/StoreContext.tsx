@@ -52,12 +52,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [settings, setSettings] = useState<StoreSettings>(INITIAL_SETTINGS);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   // Initial database check & seed when authenticated admin logs in
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, (currentUser) => {
-      if (currentUser) {
+      if (currentUser && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
         seedDatabaseIfEmpty().catch(console.warn);
       }
     });
@@ -69,6 +69,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     let active = true;
 
     async function loadStorefrontCatalog() {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return;
+      }
       try {
         const [productsSnap, categoriesSnap, settingsSnap] = await Promise.all([
           getDocs(collection(db, 'products')),
@@ -141,23 +144,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         if (settingsSnap.exists()) {
           const loaded = settingsSnap.data() as StoreSettings;
+          const helplineDigits = (loaded.helpline || '').replace(/[^0-9]/g, '');
+          const whatsappDigits = (loaded.whatsapp || '').replace(/[^0-9]/g, '');
           setSettings({
             ...INITIAL_SETTINGS,
             ...loaded,
             helpline:
-              !loaded.helpline || loaded.helpline === '03284454746'
+              !loaded.helpline || helplineDigits.endsWith('3280547200')
                 ? INITIAL_SETTINGS.helpline
                 : loaded.helpline,
             whatsapp:
-              !loaded.whatsapp || loaded.whatsapp === '+923284454746'
+              !loaded.whatsapp || whatsappDigits.endsWith('3280547200')
                 ? INITIAL_SETTINGS.whatsapp
                 : loaded.whatsapp,
             email:
               !loaded.email || loaded.email === 'support@noorstudio.pk'
                 ? INITIAL_SETTINGS.email
                 : loaded.email,
-            announcement: loaded.announcement?.includes('03284454746')
-              ? loaded.announcement.replace(/03284454746/g, '0328-0547200')
+            announcement: loaded.announcement?.match(/0328-?0547200/)
+              ? loaded.announcement.replace(/0328-?0547200/g, '03284454746')
               : loaded.announcement || INITIAL_SETTINGS.announcement,
           });
         }

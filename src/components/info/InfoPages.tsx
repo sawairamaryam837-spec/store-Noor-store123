@@ -82,10 +82,10 @@ export const ContactPage: React.FC = () => {
                 <div>
                   <span className="font-semibold text-[#1F1C1A] block">Customer Helpline (Voice)</span>
                   <a
-                    href={`tel:+92${(settings.helpline || '0328-0547200').replace(/[^0-9]/g, '').replace(/^0/, '')}`}
+                    href={`tel:+92${(settings.helpline || '03284454746').replace(/[^0-9]/g, '').replace(/^0/, '')}`}
                     className="text-[#B88E3E] font-bold text-sm hover:underline"
                   >
-                    {settings.helpline || '0328-0547200'}
+                    {settings.helpline || '03284454746'}
                   </a>
                   <p className="text-[11px] text-[#8C827A]">Available Mon–Sat: 10:00 AM – 8:00 PM PKT</p>
                 </div>
@@ -98,12 +98,12 @@ export const ContactPage: React.FC = () => {
                 <div>
                   <span className="font-semibold text-[#1F1C1A] block">WhatsApp Support</span>
                   <a
-                    href={`https://wa.me/${(settings.whatsapp || '+923280547200').replace(/[^0-9]/g, '')}`}
+                    href={`https://wa.me/${(settings.whatsapp || '+923284454746').replace(/[^0-9]/g, '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#25D366] font-bold text-sm hover:underline"
                   >
-                    {settings.helpline || '0328-0547200'}
+                    {settings.helpline || '03284454746'}
                   </a>
                   <p className="text-[11px] text-[#8C827A]">Direct message for quick order confirmations</p>
                 </div>
@@ -242,9 +242,9 @@ export const ShippingPolicyPage: React.FC = () => {
 
         <h3 className="font-serif text-lg font-bold text-[#1F1C1A]">2. Delivery Timelines</h3>
         <ul className="list-disc pl-5 space-y-1 text-xs text-[#6F665F]">
-          <li><strong>Lahore, Karachi, Islamabad & Rawalpindi:</strong> 2 to 3 business days.</li>
-          <li><strong>Other Major Cities & Towns:</strong> 3 to 4 business days.</li>
-          <li><strong>Festive / Eid Seasons:</strong> 4 to 5 business days due to high courier volume.</li>
+          <li><strong>Cash on Delivery (COD) Nationwide:</strong> 7 to 10 working days across Pakistan.</li>
+          <li><strong>Major Cities (Lahore, Karachi, Islamabad & Rawalpindi):</strong> 7 to 8 working days.</li>
+          <li><strong>Other Cities, Towns & Festive / Eid Seasons:</strong> 8 to 10 working days due to courier volume.</li>
         </ul>
 
         <h3 className="font-serif text-lg font-bold text-[#1F1C1A]">3. Delivery Charges</h3>
@@ -255,7 +255,7 @@ export const ShippingPolicyPage: React.FC = () => {
 
         <h3 className="font-serif text-lg font-bold text-[#1F1C1A]">4. Cash on Delivery (COD)</h3>
         <p>
-          We provide Cash on Delivery (COD) services for 100% of cities in Pakistan. You only pay when the rider hands over
+          We provide Cash on Delivery (COD) services for 100% of cities in Pakistan with delivery in <strong>7 to 10 working days</strong>. You only pay when the rider hands over
           your package. Please ensure exact change is available for a smooth delivery process.
         </p>
       </div>
@@ -286,7 +286,7 @@ export const ReturnsPolicyPage: React.FC = () => {
 
         <h3 className="font-serif text-lg font-bold text-[#1F1C1A]">How to Initiate an Exchange</h3>
         <p>
-          Simply message our WhatsApp Helpline at <a href="https://wa.me/923280547200" target="_blank" rel="noopener noreferrer" className="text-[#25D366] font-bold">0328-0547200</a> with
+          Simply message our WhatsApp Helpline at <a href="https://wa.me/923284454746" target="_blank" rel="noopener noreferrer" className="text-[#25D366] font-bold">03284454746</a> with
           your Order Number and pictures of the item. Our concierge will arrange a reverse pickup or replacement shipment.
         </p>
       </div>
@@ -298,7 +298,7 @@ export const FAQsPage: React.FC = () => {
   const faqs = [
     {
       q: 'Do you offer Cash on Delivery (COD) nationwide?',
-      a: 'Yes! NOOR STUDIO offers Cash on Delivery across all cities, districts, and tehsils in Pakistan through PostEx courier. You only pay in cash upon receiving your order.',
+      a: 'Yes! NOOR STUDIO offers Cash on Delivery across all cities, districts, and tehsils in Pakistan through PostEx courier with delivery in 7 to 10 working days. You only pay in cash upon receiving your order.',
     },
     {
       q: 'How do dynamic color variations work?',
@@ -314,7 +314,7 @@ export const FAQsPage: React.FC = () => {
     },
     {
       q: 'What are your helpline hours?',
-      a: 'Our customer helpline 0328-0547200 and WhatsApp support +923280547200 are operational Monday through Saturday, from 10:00 AM to 8:00 PM PKT.',
+      a: 'Our customer helpline 03284454746 and WhatsApp support +923284454746 are operational Monday through Saturday, from 10:00 AM to 8:00 PM PKT.',
     },
   ];
 
@@ -364,7 +364,7 @@ export const PrivacyPolicyPage: React.FC = () => {
 
         <h3 className="font-serif text-base font-bold text-[#1F1C1A]">Inquiries & Assistance</h3>
         <p>
-          For privacy queries or data removal requests, please reach out to our team at <a href="mailto:noorstudio16mpa@gmail.com" className="text-[#B88E3E] font-medium underline">noorstudio16mpa@gmail.com</a> or call helpline <a href="tel:+923280547200" className="text-[#1F1C1A] font-bold">0328-0547200</a>.
+          For privacy queries or data removal requests, please reach out to our team at <a href="mailto:noorstudio16mpa@gmail.com" className="text-[#B88E3E] font-medium underline">noorstudio16mpa@gmail.com</a> or call helpline <a href="tel:+923284454746" className="text-[#1F1C1A] font-bold">03284454746</a>.
         </p>
       </div>
     </div>

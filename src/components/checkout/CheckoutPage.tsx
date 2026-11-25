@@ -363,13 +363,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onBackToShop, onView
           {/* Action buttons */}
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <a
-              href={`https://wa.me/923280547200?text=${whatsappMessage}`}
+              href={`https://wa.me/923284454746?text=${whatsappMessage}`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex-1 py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition"
             >
               <MessageCircle className="w-4 h-4" />
-              <span>Confirm on WhatsApp (0328-0547200)</span>
+              <span>Confirm on WhatsApp (03284454746)</span>
             </a>
             <button
               onClick={onBackToShop}
@@ -381,8 +381,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onBackToShop, onView
 
           <div className="text-xs text-[#8C827A] pt-2">
             Need immediate assistance? Call our customer helpline at{' '}
-            <a href="tel:+923280547200" className="text-[#1F1C1A] font-bold underline">
-              0328-0547200
+            <a href="tel:+923284454746" className="text-[#1F1C1A] font-bold underline">
+              03284454746
             </a>
           </div>
         </div>
@@ -608,7 +608,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onBackToShop, onView
                     </span>
                   </div>
                   <p className="text-[#6F665F] mt-1">
-                    Pay in cash directly to the courier rider upon delivery at your doorstep. No prepayment required.
+                    Pay in cash directly to the courier rider upon delivery at your doorstep (7–10 working days nationwide). No prepayment required.
                   </p>
                 </div>
               </label>
@@ -712,9 +712,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onBackToShop, onView
             <div className="space-y-1 pt-2 text-center text-[11px] text-[#8C827A]">
               <p className="flex items-center justify-center gap-1">
                 <Truck className="w-3.5 h-3.5 text-[#B88E3E]" />
-                Estimated Nationwide Delivery: 2–4 Business Days
+                Estimated Nationwide Delivery (COD): 7–10 Working Days
               </p>
-              <p>Helpline: 0328-0547200 | WhatsApp: +923280547200</p>
+              <p>Helpline: 03284454746 | WhatsApp: +923284454746</p>
             </div>
           </div>
         </div>

@@ -9,6 +9,7 @@ import {
   Phone,
   ChevronDown,
   ArrowRight,
+  ShieldCheck,
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -24,6 +25,7 @@ interface HeaderProps {
   setSelectedSubcategory: (sub: string | null) => void;
   openAuthModal: () => void;
   openSearchModal: () => void;
+  onOpenAdmin?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -35,10 +37,11 @@ export const Header: React.FC<HeaderProps> = ({
   setSelectedSubcategory,
   openAuthModal,
   openSearchModal,
+  onOpenAdmin,
 }) => {
   const { totalItems, setIsCartOpen } = useCart();
   const { wishlistIds } = useWishlist();
-  const { user } = useAuth();
+  const { user, isAdmin, adminVerified } = useAuth();
   const { settings } = useStore();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -66,15 +69,15 @@ export const Header: React.FC<HeaderProps> = ({
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-4 gap-y-1 text-[11px] sm:text-xs font-medium text-[#EADBCE]">
             <a
-              href={`tel:+92${(settings.helpline || '0328-0547200').replace(/[^0-9]/g, '').replace(/^0/, '')}`}
+              href={`tel:+92${(settings.helpline || '03284454746').replace(/[^0-9]/g, '').replace(/^0/, '')}`}
               className="hover:text-white transition flex items-center gap-1 whitespace-nowrap"
             >
               <Phone className="w-3 h-3 text-[#E89A97] shrink-0" />
-              <span>Helpline: {settings.helpline || '0328-0547200'}</span>
+              <span>Helpline: {settings.helpline || '03284454746'}</span>
             </a>
             <span className="text-[#555] hidden xs:inline">|</span>
             <a
-              href={`https://wa.me/${(settings.whatsapp || '+923280547200').replace(/[^0-9]/g, '')}`}
+              href={`https://wa.me/${(settings.whatsapp || '+923284454746').replace(/[^0-9]/g, '')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[#25D366] transition flex items-center gap-1 font-semibold whitespace-nowrap"
@@ -146,6 +149,17 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Action Icons */}
           <div className="flex items-center gap-1 xs:gap-2 sm:gap-4 shrink-0">
+            {user && isAdmin && adminVerified && onOpenAdmin && (
+              <button
+                onClick={onOpenAdmin}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#C5A059] hover:bg-[#B88E3E] text-[#1F1C1A] text-xs font-bold uppercase tracking-wider transition shadow-sm"
+                title="Open Management Dashboard"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Admin Panel</span>
+              </button>
+            )}
+
             {/* Account */}
             <button
               onClick={() => {
@@ -558,10 +572,24 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </div>
 
+          {user && isAdmin && adminVerified && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenAdmin();
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#C5A059] hover:bg-[#B88E3E] text-[#1F1C1A] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>Open Admin Panel</span>
+            </button>
+          )}
+
           <div className="pt-4 border-t border-[#EADBCE] text-xs text-[#6F665F] space-y-2">
             <p className="font-semibold text-[#1F1C1A]">Customer Care</p>
-            <p>Helpline: <a href="tel:+923280547200" className="text-[#1F1C1A] underline">0328-0547200</a></p>
-            <p>WhatsApp: <a href="https://wa.me/923280547200" target="_blank" rel="noreferrer" className="text-[#25D366] font-semibold underline">0328-0547200</a></p>
+            <p>Helpline: <a href="tel:+923284454746" className="text-[#1F1C1A] underline">03284454746</a></p>
+            <p>WhatsApp: <a href="https://wa.me/923284454746" target="_blank" rel="noreferrer" className="text-[#25D366] font-semibold underline">03284454746</a></p>
             <p>Email: <a href="mailto:noorstudio16mpa@gmail.com" className="text-[#1F1C1A] underline">noorstudio16mpa@gmail.com</a></p>
           </div>
         </div>

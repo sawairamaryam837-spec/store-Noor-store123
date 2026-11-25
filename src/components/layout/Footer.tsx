@@ -96,24 +96,24 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 <Phone className="w-4 h-4 text-[#E89A97] shrink-0" />
                 <span>Helpline: </span>
                 <a
-                  href={`tel:+92${(settings.helpline || '0328-0547200').replace(/[^0-9]/g, '').replace(/^0/, '')}`}
+                  href={`tel:+92${(settings.helpline || '03284454746').replace(/[^0-9]/g, '').replace(/^0/, '')}`}
                   className="text-white hover:text-[#C5A059] font-medium transition"
                 >
-                  {settings.helpline || '0328-0547200'}
+                  {settings.helpline || '03284454746'}
                 </a>
               </div>
               <div className="flex items-center gap-2.5">
                 <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
                 <span>WhatsApp: </span>
                 <a
-                  href={`https://wa.me/${(settings.whatsapp || '+923280547200').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                  href={`https://wa.me/${(settings.whatsapp || '+923284454746').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
                     'Assalam-o-Alaikum NOOR STUDIO, I would like to inquire about your collection.'
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[#25D366] font-medium hover:underline transition"
                 >
-                  {settings.helpline || '0328-0547200'}
+                  {settings.helpline || '03284454746'}
                 </a>
               </div>
               <div className="flex items-center gap-2.5">
