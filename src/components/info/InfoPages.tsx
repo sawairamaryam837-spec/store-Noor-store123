@@ -225,6 +225,10 @@ export const ContactPage: React.FC = () => {
 };
 
 export const ShippingPolicyPage: React.FC = () => {
+  const { settings } = useStore();
+  const standardFee = settings.shippingFee ?? 300;
+  const freeThreshold = settings.freeShippingThreshold ?? 5000;
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 sm:py-12 space-y-6 text-xs sm:text-sm text-[#4A423D] leading-relaxed animate-fadeIn">
       <div className="border-b border-[#EADBCE] pb-4">
@@ -249,8 +253,8 @@ export const ShippingPolicyPage: React.FC = () => {
 
         <h3 className="font-serif text-lg font-bold text-[#1F1C1A]">3. Delivery Charges</h3>
         <p>
-          Standard delivery charges across Pakistan are <strong>Rs. 250</strong>. However, orders exceeding
-          <strong> Rs. 5,000</strong> qualify for <strong>FREE Express Nationwide Delivery</strong>.
+          Standard delivery charges across Pakistan are <strong>Rs. {standardFee.toLocaleString()}</strong>. However, orders exceeding
+          <strong> Rs. {freeThreshold.toLocaleString()}</strong> qualify for <strong>FREE Express Nationwide Delivery</strong>.
         </p>
 
         <h3 className="font-serif text-lg font-bold text-[#1F1C1A]">4. Cash on Delivery (COD)</h3>

@@ -45,6 +45,8 @@ export const Header: React.FC<HeaderProps> = ({
   const { settings } = useStore();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [stitchedDropdownOpen, setStitchedDropdownOpen] = useState(false);
+  const [unstitchedDropdownOpen, setUnstitchedDropdownOpen] = useState(false);
   const [summerDropdownOpen, setSummerDropdownOpen] = useState(false);
   const [winterDropdownOpen, setWinterDropdownOpen] = useState(false);
 
@@ -226,23 +228,95 @@ export const Header: React.FC<HeaderProps> = ({
             New Arrivals
           </button>
 
-          <button
-            onClick={() => handleNavClick('shop', 'Stitched')}
-            className={`hover:text-[#B88E3E] transition py-1 relative whitespace-nowrap ${
-              selectedCategory === 'Stitched' ? 'text-[#B88E3E] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#B88E3E]' : ''
-            }`}
+          {/* Stitched Dropdown */}
+          <div
+            className="relative"
+            onMouseEnter={() => setStitchedDropdownOpen(true)}
+            onMouseLeave={() => setStitchedDropdownOpen(false)}
           >
-            Stitched
-          </button>
+            <button
+              onClick={() => handleNavClick('shop', 'Stitched')}
+              className={`hover:text-[#B88E3E] transition py-1 flex items-center gap-1 whitespace-nowrap ${
+                selectedCategory === 'Stitched' ? 'text-[#B88E3E] font-semibold' : ''
+              }`}
+            >
+              Stitched
+              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+            </button>
+            {stitchedDropdownOpen && (
+              <div className="absolute top-full left-0 w-44 bg-white shadow-xl rounded-md border border-[#EADBCE] py-2 z-50 animate-fadeIn">
+                <button
+                  onClick={() => handleNavClick('shop', 'Stitched', null)}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[#FAF8F5] hover:text-[#B88E3E] transition block font-medium"
+                >
+                  All Stitched
+                </button>
+                <button
+                  onClick={() => handleNavClick('shop', 'Stitched', '1 Piece')}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[#FAF8F5] hover:text-[#B88E3E] transition block"
+                >
+                  1 Piece
+                </button>
+                <button
+                  onClick={() => handleNavClick('shop', 'Stitched', '2 Piece')}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[#FAF8F5] hover:text-[#B88E3E] transition block"
+                >
+                  2 Piece
+                </button>
+                <button
+                  onClick={() => handleNavClick('shop', 'Stitched', '3 Piece')}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[#FAF8F5] hover:text-[#B88E3E] transition block"
+                >
+                  3 Piece
+                </button>
+              </div>
+            )}
+          </div>
 
-          <button
-            onClick={() => handleNavClick('shop', 'Unstitched')}
-            className={`hover:text-[#B88E3E] transition py-1 relative whitespace-nowrap ${
-              selectedCategory === 'Unstitched' ? 'text-[#B88E3E] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#B88E3E]' : ''
-            }`}
+          {/* Unstitched Dropdown */}
+          <div
+            className="relative"
+            onMouseEnter={() => setUnstitchedDropdownOpen(true)}
+            onMouseLeave={() => setUnstitchedDropdownOpen(false)}
           >
-            Unstitched
-          </button>
+            <button
+              onClick={() => handleNavClick('shop', 'Unstitched')}
+              className={`hover:text-[#B88E3E] transition py-1 flex items-center gap-1 whitespace-nowrap ${
+                selectedCategory === 'Unstitched' ? 'text-[#B88E3E] font-semibold' : ''
+              }`}
+            >
+              Unstitched
+              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+            </button>
+            {unstitchedDropdownOpen && (
+              <div className="absolute top-full left-0 w-44 bg-white shadow-xl rounded-md border border-[#EADBCE] py-2 z-50 animate-fadeIn">
+                <button
+                  onClick={() => handleNavClick('shop', 'Unstitched', null)}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[#FAF8F5] hover:text-[#B88E3E] transition block font-medium"
+                >
+                  All Unstitched
+                </button>
+                <button
+                  onClick={() => handleNavClick('shop', 'Unstitched', '1 Piece')}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[#FAF8F5] hover:text-[#B88E3E] transition block"
+                >
+                  1 Piece
+                </button>
+                <button
+                  onClick={() => handleNavClick('shop', 'Unstitched', '2 Piece')}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[#FAF8F5] hover:text-[#B88E3E] transition block"
+                >
+                  2 Piece
+                </button>
+                <button
+                  onClick={() => handleNavClick('shop', 'Unstitched', '3 Piece')}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[#FAF8F5] hover:text-[#B88E3E] transition block"
+                >
+                  3 Piece
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* Summer Wear Dropdown */}
           <div
@@ -415,20 +489,93 @@ export const Header: React.FC<HeaderProps> = ({
               <span>1. New Arrivals</span>
               <ArrowRight className="w-4 h-4 text-[#A89D93]" />
             </button>
-            <button
-              onClick={() => handleNavClick('shop', 'Stitched')}
-              className="w-full text-left py-2.5 min-h-[42px] border-b border-[#EADBCE]/50 flex justify-between items-center"
-            >
-              <span>2. Stitched</span>
-              <ArrowRight className="w-4 h-4 text-[#A89D93]" />
-            </button>
-            <button
-              onClick={() => handleNavClick('shop', 'Unstitched')}
-              className="w-full text-left py-2.5 min-h-[42px] border-b border-[#EADBCE]/50 flex justify-between items-center"
-            >
-              <span>3. Unstitched</span>
-              <ArrowRight className="w-4 h-4 text-[#A89D93]" />
-            </button>
+            {/* 2. Stitched Accordion */}
+            <div className="border-b border-[#EADBCE]/50">
+              <button
+                type="button"
+                className="w-full py-2.5 min-h-[42px] flex justify-between items-center text-left uppercase tracking-wider"
+                onClick={() => setStitchedDropdownOpen(!stitchedDropdownOpen)}
+              >
+                <span>2. Stitched</span>
+                <ChevronDown className={`w-4 h-4 transition-transform ${stitchedDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {stitchedDropdownOpen && (
+                <div className="pl-4 pb-2.5 space-y-1 text-xs normal-case text-[#5A524C]">
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('shop', 'Stitched', null)}
+                    className="w-full text-left py-1.5 hover:text-[#B88E3E] font-medium block"
+                  >
+                    All Stitched
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('shop', 'Stitched', '1 Piece')}
+                    className="w-full text-left py-1.5 hover:text-[#B88E3E] block"
+                  >
+                    1 Piece
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('shop', 'Stitched', '2 Piece')}
+                    className="w-full text-left py-1.5 hover:text-[#B88E3E] block"
+                  >
+                    2 Piece
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('shop', 'Stitched', '3 Piece')}
+                    className="w-full text-left py-1.5 hover:text-[#B88E3E] block"
+                  >
+                    3 Piece
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Unstitched Accordion */}
+            <div className="border-b border-[#EADBCE]/50">
+              <button
+                type="button"
+                className="w-full py-2.5 min-h-[42px] flex justify-between items-center text-left uppercase tracking-wider"
+                onClick={() => setUnstitchedDropdownOpen(!unstitchedDropdownOpen)}
+              >
+                <span>3. Unstitched</span>
+                <ChevronDown className={`w-4 h-4 transition-transform ${unstitchedDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {unstitchedDropdownOpen && (
+                <div className="pl-4 pb-2.5 space-y-1 text-xs normal-case text-[#5A524C]">
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('shop', 'Unstitched', null)}
+                    className="w-full text-left py-1.5 hover:text-[#B88E3E] font-medium block"
+                  >
+                    All Unstitched
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('shop', 'Unstitched', '1 Piece')}
+                    className="w-full text-left py-1.5 hover:text-[#B88E3E] block"
+                  >
+                    1 Piece
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('shop', 'Unstitched', '2 Piece')}
+                    className="w-full text-left py-1.5 hover:text-[#B88E3E] block"
+                  >
+                    2 Piece
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('shop', 'Unstitched', '3 Piece')}
+                    className="w-full text-left py-1.5 hover:text-[#B88E3E] block"
+                  >
+                    3 Piece
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* 4. Summer Wear Accordion */}
             <div className="border-b border-[#EADBCE]/50">

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Trash2, ShoppingBag, ArrowRight, Tag, Truck, ShieldCheck } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useStore } from '../../context/StoreContext';
 
 interface CartDrawerProps {
   onProceedToCheckout: () => void;
@@ -23,12 +24,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onProceedToCheckout }) =
     removeCoupon,
   } = useCart();
 
+  const { settings } = useStore();
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
 
   if (!isCartOpen) return null;
 
-  const FREE_SHIPPING_THRESHOLD = 5000;
+  const FREE_SHIPPING_THRESHOLD = settings.freeShippingThreshold ?? 5000;
   const amountNeededForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const freeShippingProgress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
 

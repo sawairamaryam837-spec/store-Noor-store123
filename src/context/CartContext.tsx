@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase/config';
 import { CartItem, Coupon } from '../types';
 import { useAuth } from './AuthContext';
+import { useStore } from './StoreContext';
 import { INITIAL_COUPONS } from '../firebase/seed';
 
 interface CartContextType {
@@ -27,10 +28,11 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const GUEST_CART_KEY = 'noor_studio_cart_guest';
 const FREE_SHIPPING_LIMIT = 5000;
-const STANDARD_SHIPPING_FEE = 250;
+const STANDARD_SHIPPING_FEE = 300;
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
+  const { settings } = useStore();
   const [items, setItems] = useState<CartItem[]>([]);
   const [coupon, setCoupon] = useState<Coupon | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -171,8 +173,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-  // Delivery: Free if subtotal >= 5000, else 250
-  const shippingCost = subtotal === 0 || subtotal >= FREE_SHIPPING_LIMIT ? 0 : STANDARD_SHIPPING_FEE;
+  // Delivery: Free if subtotal >= freeShippingThreshold (default 5000), else shippingFee (default 300)
+  const freeShippingLimit = settings.freeShippingThreshold ?? FREE_SHIPPING_LIMIT;
+  const standardShippingFee = settings.shippingFee ?? STANDARD_SHIPPING_FEE;
+  const shippingCost = subtotal === 0 || subtotal >= freeShippingLimit ? 0 : standardShippingFee;
 
   // Coupon discount
   let discount = 0;

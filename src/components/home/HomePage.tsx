@@ -50,7 +50,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToShop, onSelectPr
   const { products, categories } = useStore();
   const [activeSlide, setActiveSlide] = useState(0);
 
-  // Summer & Winter piece filters
+  // Stitched, Unstitched, Summer & Winter piece filters
+  const [activeStitchedPiece, setActiveStitchedPiece] = useState<'All' | '1 Piece' | '2 Piece' | '3 Piece'>('All');
+  const [activeUnstitchedPiece, setActiveUnstitchedPiece] = useState<'All' | '1 Piece' | '2 Piece' | '3 Piece'>('All');
   const [activeSummerPiece, setActiveSummerPiece] = useState<'All' | '1 Piece' | '2 Piece' | '3 Piece'>('All');
   const [activeWinterPiece, setActiveWinterPiece] = useState<'All' | '1 Piece' | '2 Piece' | '3 Piece'>('All');
 
@@ -81,22 +83,37 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToShop, onSelectPr
     .filter((p) => p.isFeatured)
     .slice(0, 8);
 
-  // 6. Stitched Collection (Strictly Ready-to-Wear Stitched items only)
+  const matchesPieceSelection = (p: Product, piece: 'All' | '1 Piece' | '2 Piece' | '3 Piece') => {
+    if (piece === 'All') return true;
+    const lower = piece.toLowerCase();
+    const short = lower.replace(/\s*piece$/, 'pc');
+    return (
+      p.subcategory === piece ||
+      p.type?.toLowerCase().includes(lower) ||
+      p.type?.toLowerCase().includes(short) ||
+      p.name.toLowerCase().includes(lower) ||
+      p.name.toLowerCase().includes(short)
+    );
+  };
+
+  // 6. Stitched Collection (Strictly Ready-to-Wear Stitched items, filterable by 1PC / 2PC / 3PC)
   const stitchedCollection = activeProducts
     .filter(
       (p) =>
         p.isStitched === true &&
-        (p.category === 'Stitched' || p.additionalCategories?.includes('Stitched'))
+        (p.category === 'Stitched' || p.additionalCategories?.includes('Stitched')) &&
+        matchesPieceSelection(p, activeStitchedPiece)
     )
     .sort((a, b) => (a.category === 'Stitched' ? -1 : 1) - (b.category === 'Stitched' ? -1 : 1))
     .slice(0, 8);
 
-  // 7. Unstitched Collection (Strictly Unstitched fabric suits only)
+  // 7. Unstitched Collection (Strictly Unstitched fabric suits, filterable by 1PC / 2PC / 3PC)
   const unstitchedCollection = activeProducts
     .filter(
       (p) =>
         p.isStitched === false &&
-        (p.category === 'Unstitched' || p.additionalCategories?.includes('Unstitched'))
+        (p.category === 'Unstitched' || p.additionalCategories?.includes('Unstitched')) &&
+        matchesPieceSelection(p, activeUnstitchedPiece)
     )
     .sort((a, b) => (a.category === 'Unstitched' ? -1 : 1) - (b.category === 'Unstitched' ? -1 : 1))
     .slice(0, 8);
@@ -161,16 +178,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToShop, onSelectPr
   return (
     <div className="space-y-12 sm:space-y-16 animate-fadeIn pb-16">
       {/* =========================================================================
-          SECTION 2: MAIN HERO BANNER & TICKER (WITH DESIGNER HOUSES)
+          SECTION 2: MAIN HERO BANNER
           ========================================================================= */}
-      {/* Top Ramadan & Festive Exhibition urgency banner */}
-      <div className="bg-gradient-to-r from-[#1F1C1A] via-[#332A26] to-[#1F1C1A] text-[#F3EFEA] py-2 px-3 sm:px-4 text-center text-[11px] sm:text-xs font-medium border-b border-[#C5A059]/40 flex items-center justify-center gap-2">
-        <span className="inline-block w-2 h-2 rounded-full bg-[#25D366] animate-pulse shrink-0" />
-        <span className="leading-snug">
-          <strong>RAMADAN &amp; FESTIVE EXHIBITION:</strong> Free PostEx Courier COD nationwide on orders above Rs. 3,500. Use code <span className="bg-[#C5A059] text-black px-1.5 py-0.5 rounded font-bold inline-block">NOOR STUDIO</span> for extra 10% off!
-        </span>
-      </div>
-
       {/* Main Luxury Hero Banner with model imagery */}
       <section className="relative overflow-hidden bg-[#F3EFEA] border-b border-[#EADBCE]">
         <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#F5D8D6]/40 blur-3xl pointer-events-none" />
@@ -185,9 +194,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToShop, onSelectPr
                 <span>NOOR STUDIO • {currentHero.tag}</span>
               </div>
 
-              <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-bold text-[#1F1C1A] leading-[1.15] tracking-tight">
-                Wear Your Elegance <br className="hidden sm:block" />
-                <span className="italic font-normal text-[#B88E3E]">Style of Excellence</span>
+              <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-bold text-[#1F1C1A] leading-[1.18] tracking-wide">
+                <span className="block">Wear Your Elegance</span>
+                <span className="block mt-1">Style of Excellence</span>
               </h1>
 
               <p className="text-xs sm:text-sm text-[#5A524C] leading-relaxed max-w-xl mx-auto lg:mx-0">
@@ -403,10 +412,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToShop, onSelectPr
       </section>
 
       {/* =========================================================================
-          SECTION 6: STITCHED COLLECTION
+          SECTION 6: STITCHED COLLECTION (WITH 1PC, 2PC, 3PC INTERACTIVE SWITCH)
           ========================================================================= */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 border-b border-[#EADBCE] pb-4">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-6 pb-4 border-b border-[#EADBCE] gap-4">
           <div>
             <span className="text-xs uppercase tracking-widest font-semibold text-[#B88E3E]">
               Ready-to-Wear Luxury Pret
@@ -415,27 +424,55 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToShop, onSelectPr
               Stitched Collection
             </h2>
           </div>
+
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 bg-[#FAF8F5] p-1.5 sm:p-1 rounded-2xl sm:rounded-full border border-[#EADBCE] w-full md:w-auto">
+            <span className="text-[10px] font-bold text-[#7A7169] uppercase px-2">Piece:</span>
+            {(['All', '1 Piece', '2 Piece', '3 Piece'] as const).map((piece) => (
+              <button
+                key={piece}
+                onClick={() => setActiveStitchedPiece(piece)}
+                className={`py-1 px-2.5 sm:px-3 rounded-full text-xs font-semibold transition ${
+                  activeStitchedPiece === piece
+                    ? 'bg-[#1F1C1A] text-white shadow-xs'
+                    : 'text-[#5A524C] hover:text-[#1F1C1A]'
+                }`}
+              >
+                {piece}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {stitchedCollection.length > 0 ? (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
+            {stitchedCollection.map((product) => (
+              <ProductCard key={product.id} product={product} onSelect={onSelectProduct} />
+            ))}
+          </div>
+        ) : (
+          <div className="py-10 text-center rounded-2xl border border-dashed border-[#EADBCE] bg-[#FAF8F5]/70 text-xs text-[#7A7169]">
+            New {activeStitchedPiece} stitched pieces arriving soon.
+          </div>
+        )}
+
+        <div className="text-center mt-6">
           <button
-            onClick={() => onNavigateToShop('Stitched')}
-            className="text-xs font-semibold text-[#B88E3E] hover:underline flex items-center gap-1 mt-2 sm:mt-0"
+            onClick={() =>
+              onNavigateToShop('Stitched', activeStitchedPiece === 'All' ? null : activeStitchedPiece)
+            }
+            className="inline-flex items-center gap-1.5 py-2.5 px-6 rounded-xl border border-[#B88E3E] text-[#B88E3E] hover:bg-[#B88E3E] hover:text-white text-xs font-bold uppercase tracking-wider transition"
           >
             <span>Explore All Stitched</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
-          {stitchedCollection.map((product) => (
-            <ProductCard key={product.id} product={product} onSelect={onSelectProduct} />
-          ))}
-        </div>
       </section>
 
       {/* =========================================================================
-          SECTION 7: UNSTITCHED COLLECTION
+          SECTION 7: UNSTITCHED COLLECTION (WITH 1PC, 2PC, 3PC INTERACTIVE SWITCH)
           ========================================================================= */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 border-b border-[#EADBCE] pb-4">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-6 pb-4 border-b border-[#EADBCE] gap-4">
           <div>
             <span className="text-xs uppercase tracking-widest font-semibold text-[#B88E3E]">
               Handcrafted Fabrics & Embroidered Necklines
@@ -444,19 +481,47 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToShop, onSelectPr
               Unstitched Collection
             </h2>
           </div>
+
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 bg-[#FAF8F5] p-1.5 sm:p-1 rounded-2xl sm:rounded-full border border-[#EADBCE] w-full md:w-auto">
+            <span className="text-[10px] font-bold text-[#7A7169] uppercase px-2">Piece:</span>
+            {(['All', '1 Piece', '2 Piece', '3 Piece'] as const).map((piece) => (
+              <button
+                key={piece}
+                onClick={() => setActiveUnstitchedPiece(piece)}
+                className={`py-1 px-2.5 sm:px-3 rounded-full text-xs font-semibold transition ${
+                  activeUnstitchedPiece === piece
+                    ? 'bg-[#1F1C1A] text-white shadow-xs'
+                    : 'text-[#5A524C] hover:text-[#1F1C1A]'
+                }`}
+              >
+                {piece}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {unstitchedCollection.length > 0 ? (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
+            {unstitchedCollection.map((product) => (
+              <ProductCard key={product.id} product={product} onSelect={onSelectProduct} />
+            ))}
+          </div>
+        ) : (
+          <div className="py-10 text-center rounded-2xl border border-dashed border-[#EADBCE] bg-[#FAF8F5]/70 text-xs text-[#7A7169]">
+            New {activeUnstitchedPiece} unstitched pieces arriving soon.
+          </div>
+        )}
+
+        <div className="text-center mt-6">
           <button
-            onClick={() => onNavigateToShop('Unstitched')}
-            className="text-xs font-semibold text-[#B88E3E] hover:underline flex items-center gap-1 mt-2 sm:mt-0"
+            onClick={() =>
+              onNavigateToShop('Unstitched', activeUnstitchedPiece === 'All' ? null : activeUnstitchedPiece)
+            }
+            className="inline-flex items-center gap-1.5 py-2.5 px-6 rounded-xl border border-[#B88E3E] text-[#B88E3E] hover:bg-[#B88E3E] hover:text-white text-xs font-bold uppercase tracking-wider transition"
           >
             <span>Explore All Unstitched</span>
             <ChevronRight className="w-4 h-4" />
           </button>
-        </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
-          {unstitchedCollection.map((product) => (
-            <ProductCard key={product.id} product={product} onSelect={onSelectProduct} />
-          ))}
         </div>
       </section>
 

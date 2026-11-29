@@ -129,6 +129,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             if (init && init.image && init.image.startsWith('/assets/')) {
               data.image = init.image;
             }
+            if (init && init.subcategories && (!data.subcategories || data.subcategories.length === 0)) {
+              data.subcategories = init.subcategories;
+            }
             cats.push(data);
           });
           for (const init of INITIAL_CATEGORIES) {
@@ -149,6 +152,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setSettings({
             ...INITIAL_SETTINGS,
             ...loaded,
+            shippingFee:
+              !loaded.shippingFee || loaded.shippingFee === 250
+                ? INITIAL_SETTINGS.shippingFee
+                : loaded.shippingFee,
             helpline:
               !loaded.helpline || helplineDigits.endsWith('3280547200')
                 ? INITIAL_SETTINGS.helpline

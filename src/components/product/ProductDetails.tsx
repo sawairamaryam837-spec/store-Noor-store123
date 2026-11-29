@@ -9,11 +9,17 @@ import {
   Star,
   Check,
   ChevronRight,
+  ChevronLeft,
   Share2,
   AlertCircle,
   Clock,
   Sparkles,
   MessageCircle,
+  Maximize2,
+  Minimize2,
+  ZoomIn,
+  ZoomOut,
+  X,
 } from 'lucide-react';
 import { Product, ColorVariation, SizeStock, Review } from '../../types';
 import { useCart } from '../../context/CartContext';
@@ -59,7 +65,46 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
+  const [sizeChartZoom, setSizeChartZoom] = useState(1);
+  const [sizeGuideExpanded, setSizeGuideExpanded] = useState(false);
   const [copiedNotification, setCopiedNotification] = useState(false);
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [zoomScale, setZoomScale] = useState(1);
+
+  useEffect(() => {
+    if (!showSizeGuide) {
+      setSizeChartZoom(1);
+      setSizeGuideExpanded(false);
+      return;
+    }
+    const handleSizeGuideKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowSizeGuide(false);
+      }
+    };
+    window.addEventListener('keydown', handleSizeGuideKeyDown);
+    return () => window.removeEventListener('keydown', handleSizeGuideKeyDown);
+  }, [showSizeGuide]);
+
+  useEffect(() => {
+    if (!isZoomOpen) {
+      setZoomScale(1);
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsZoomOpen(false);
+      } else if (e.key === 'ArrowRight' && activeColor.images.length > 1) {
+        setActiveImageIndex((prev) => (prev + 1) % activeColor.images.length);
+        setZoomScale(1);
+      } else if (e.key === 'ArrowLeft' && activeColor.images.length > 1) {
+        setActiveImageIndex((prev) => (prev - 1 + activeColor.images.length) % activeColor.images.length);
+        setZoomScale(1);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isZoomOpen, activeColor.images.length]);
 
   // Reviews state
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -257,7 +302,8 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
             <img
               src={mainImage}
               alt={`${product.name} in ${activeColor.name}`}
-              className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+              onClick={() => setIsZoomOpen(true)}
+              className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105 cursor-zoom-in"
             />
 
             {/* Badges */}
@@ -275,10 +321,21 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
             </div>
 
             {/* Current Color Indicator on Image */}
-            <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] px-3 py-1.5 rounded-lg bg-black/65 backdrop-blur-md text-white text-xs flex items-center gap-2">
+            <div className="absolute bottom-3 left-3 max-w-[calc(100%-5rem)] px-3 py-1.5 rounded-lg bg-black/65 backdrop-blur-md text-white text-xs flex items-center gap-2">
               <span className="w-3 h-3 rounded-full border border-white shrink-0" style={{ backgroundColor: activeColor.hex }} />
               <span className="truncate">Viewing: <strong className="font-semibold">{activeColor.name}</strong></span>
             </div>
+
+            {/* Fullscreen Zoom Button (bottom-right) */}
+            <button
+              type="button"
+              onClick={() => setIsZoomOpen(true)}
+              aria-label="Zoom product image"
+              title="Zoom / View Fullscreen"
+              className="absolute bottom-3 right-3 z-10 w-10 h-10 rounded-full bg-white/95 hover:bg-white text-[#1F1C1A] hover:text-[#B88E3E] shadow-lg border border-[#EADBCE] flex items-center justify-center transition-transform hover:scale-105"
+            >
+              <Maximize2 className="w-4 h-4" />
+            </button>
 
             {/* Wishlist and Share */}
             <div className="absolute top-4 right-4 flex flex-col gap-2">
@@ -706,81 +763,367 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
         </div>
       )}
 
-      {/* Pakistani Size Guide Modal */}
+      {/* Fullscreen Interactive Image Zoom Lightbox Modal */}
+      {isZoomOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Product image zoom viewer"
+          className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex flex-col animate-fadeIn"
+        >
+          {/* Top Controls */}
+          <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-white/10 text-white shrink-0">
+            <div className="min-w-0 pr-3">
+              <p className="font-serif text-sm sm:text-base font-bold truncate">{product.name}</p>
+              <p className="text-[11px] text-white/70 truncate">
+                {activeColor.name} • Image {activeImageIndex + 1} of {activeColor.images.length}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setZoomScale((s) => Math.max(1, Number((s - 0.5).toFixed(2))))}
+                disabled={zoomScale <= 1}
+                aria-label="Zoom out"
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white disabled:opacity-40 transition"
+                title="Zoom Out"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <span className="text-xs font-mono min-w-[42px] text-center text-white/90">
+                {Math.round(zoomScale * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoomScale((s) => Math.min(3, Number((s + 0.5).toFixed(2))))}
+                disabled={zoomScale >= 3}
+                aria-label="Zoom in"
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white disabled:opacity-40 transition"
+                title="Zoom In"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsZoomOpen(false)}
+                aria-label="Close zoom viewer"
+                className="p-2 rounded-full bg-white/15 hover:bg-white/30 text-white ml-1 transition"
+                title="Close (Esc)"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Zoomable Image Stage */}
+          <div className="relative flex-1 overflow-auto flex items-center justify-center p-4">
+            {activeColor.images.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveImageIndex((prev) => (prev - 1 + activeColor.images.length) % activeColor.images.length);
+                  setZoomScale(1);
+                }}
+                aria-label="Previous image"
+                className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-black/85 border border-white/20 text-white flex items-center justify-center transition"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+
+            <div className="flex items-center justify-center min-w-full min-h-full">
+              <img
+                src={mainImage}
+                alt={`${product.name} in ${activeColor.name} zoomed`}
+                onClick={() => setZoomScale((s) => (s === 1 ? 2 : s === 2 ? 2.75 : 1))}
+                style={{
+                  transform: `scale(${zoomScale})`,
+                  transformOrigin: 'center center',
+                }}
+                className={`max-h-[78vh] w-auto object-contain rounded-lg transition-transform duration-300 select-none ${
+                  zoomScale > 1 ? 'cursor-zoom-out' : 'cursor-zoom-in'
+                }`}
+              />
+            </div>
+
+            {activeColor.images.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveImageIndex((prev) => (prev + 1) % activeColor.images.length);
+                  setZoomScale(1);
+                }}
+                aria-label="Next image"
+                className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-black/85 border border-white/20 text-white flex items-center justify-center transition"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+
+          {/* Bottom Thumbnails & Hint */}
+          <div className="px-4 py-3 border-t border-white/10 flex flex-col items-center gap-2 shrink-0 bg-black/60">
+            <p className="text-[11px] text-white/60">
+              Tap or click the photo to zoom in/out • Use + / - to inspect embroidery details
+            </p>
+            {activeColor.images.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1">
+                {activeColor.images.map((img, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setActiveImageIndex(idx);
+                      setZoomScale(1);
+                    }}
+                    className={`w-12 h-16 rounded-md overflow-hidden border-2 shrink-0 transition ${
+                      activeImageIndex === idx
+                        ? 'border-[#C5A059] scale-105'
+                        : 'border-white/20 opacity-65 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={img} alt="" className="w-full h-full object-cover object-top" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Size Guide Modal (Standard Pakistani Brand One-Side Flat Measurements in Inches) */}
       {showSizeGuide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-[#EADBCE] max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-[#EADBCE] pb-3 mb-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pakistani Size Guide"
+          className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
+        >
+          <div
+            className={`bg-white rounded-2xl w-full p-4 sm:p-6 shadow-2xl border border-[#EADBCE] flex flex-col transition-all duration-200 ${
+              sizeGuideExpanded ? 'max-w-5xl h-[94vh]' : 'max-w-2xl max-h-[92vh]'
+            }`}
+          >
+            <div className="flex items-start justify-between border-b border-[#EADBCE] pb-3 mb-4 gap-3 shrink-0">
               <div>
-                <h4 className="font-serif text-xl font-bold text-[#1F1C1A]">NOOR STUDIO Size Guide</h4>
-                <p className="text-xs text-[#7A7169]">Standard Pakistani pret sizing (measurements in inches)</p>
+                <h4 className="font-serif text-lg sm:text-xl font-bold text-[#1F1C1A] uppercase tracking-wide">
+                  Size Chart — Women
+                </h4>
+                <p className="text-xs text-[#7A7169] mt-0.5">
+                  Standard Pakistani brand sizing (one-side flat measurements in inches)
+                </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowSizeGuide(false)}
-                className="p-1 rounded-full hover:bg-gray-100 text-gray-500"
+                aria-label="Close size guide"
+                className="p-1.5 rounded-full hover:bg-gray-100 text-gray-500 hover:text-black transition shrink-0"
               >
-                ✕
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left text-[#4A423D]">
-                <thead className="bg-[#F7F4EE] text-[#1F1C1A] uppercase tracking-wider font-semibold">
-                  <tr>
-                    <th className="py-2.5 px-3">Size</th>
-                    <th className="py-2.5 px-3">Chest</th>
-                    <th className="py-2.5 px-3">Waist</th>
-                    <th className="py-2.5 px-3">Hip</th>
-                    <th className="py-2.5 px-3">Kameez Length</th>
-                    <th className="py-2.5 px-3">Trouser Length</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EADBCE]">
-                  <tr>
-                    <td className="py-2.5 px-3 font-bold text-[#1F1C1A]">XS</td>
-                    <td className="py-2.5 px-3">36&quot;</td>
-                    <td className="py-2.5 px-3">32&quot;</td>
-                    <td className="py-2.5 px-3">38&quot;</td>
-                    <td className="py-2.5 px-3">38&quot; - 40&quot;</td>
-                    <td className="py-2.5 px-3">37&quot;</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-3 font-bold text-[#1F1C1A]">S</td>
-                    <td className="py-2.5 px-3">38&quot;</td>
-                    <td className="py-2.5 px-3">34&quot;</td>
-                    <td className="py-2.5 px-3">40&quot;</td>
-                    <td className="py-2.5 px-3">40&quot; - 42&quot;</td>
-                    <td className="py-2.5 px-3">38&quot;</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-3 font-bold text-[#1F1C1A]">M</td>
-                    <td className="py-2.5 px-3">41&quot;</td>
-                    <td className="py-2.5 px-3">37&quot;</td>
-                    <td className="py-2.5 px-3">44&quot;</td>
-                    <td className="py-2.5 px-3">42&quot;</td>
-                    <td className="py-2.5 px-3">39&quot;</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-3 font-bold text-[#1F1C1A]">L</td>
-                    <td className="py-2.5 px-3">44&quot;</td>
-                    <td className="py-2.5 px-3">40&quot;</td>
-                    <td className="py-2.5 px-3">47&quot;</td>
-                    <td className="py-2.5 px-3">43&quot;</td>
-                    <td className="py-2.5 px-3">40&quot;</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 px-3 font-bold text-[#1F1C1A]">XL</td>
-                    <td className="py-2.5 px-3">47&quot;</td>
-                    <td className="py-2.5 px-3">43&quot;</td>
-                    <td className="py-2.5 px-3">50&quot;</td>
-                    <td className="py-2.5 px-3">44&quot;</td>
-                    <td className="py-2.5 px-3">40&quot;</td>
-                  </tr>
-                </tbody>
-              </table>
+            {/* Interactive Zoomable Size Chart Viewport with Floating Side Controls */}
+            <div className="relative flex-1 min-h-0 flex flex-col">
+              {/* Floating Side Zoom Controls (Zoom In, Zoom %, Zoom Out, Expand) */}
+              <div
+                aria-label="Size chart zoom controls"
+                className="absolute right-2.5 bottom-2.5 z-20 flex flex-col items-center gap-1.5 p-1.5 rounded-full bg-white/95 backdrop-blur-md border border-[#EADBCE] shadow-lg"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSizeChartZoom((z) => Math.min(2, Number((z + 0.25).toFixed(2))))}
+                  disabled={sizeChartZoom >= 2}
+                  aria-label="Zoom in size chart"
+                  title="Zoom In"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-[#FAF8F5] hover:bg-[#1F1C1A] hover:text-white text-[#1F1C1A] disabled:opacity-35 disabled:hover:bg-[#FAF8F5] disabled:hover:text-[#1F1C1A] transition"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSizeChartZoom(1)}
+                  title="Reset zoom to 100%"
+                  aria-label="Reset size chart zoom"
+                  className="text-[10px] font-mono font-bold text-[#5A524C] hover:text-[#B88E3E] px-1 leading-none py-0.5 transition"
+                >
+                  {Math.round(sizeChartZoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSizeChartZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
+                  disabled={sizeChartZoom <= 0.75}
+                  aria-label="Zoom out size chart"
+                  title="Zoom Out"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-[#FAF8F5] hover:bg-[#1F1C1A] hover:text-white text-[#1F1C1A] disabled:opacity-35 disabled:hover:bg-[#FAF8F5] disabled:hover:text-[#1F1C1A] transition"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <div className="w-5 h-px bg-[#EADBCE]" />
+                <button
+                  type="button"
+                  onClick={() => setSizeGuideExpanded((prev) => !prev)}
+                  aria-label={sizeGuideExpanded ? 'Exit full view' : 'Expand size chart'}
+                  title={sizeGuideExpanded ? 'Compact View' : 'Full View'}
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-[#FAF8F5] hover:bg-[#B88E3E] hover:text-white text-[#1F1C1A] transition"
+                >
+                  {sizeGuideExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
+              </div>
+
+              <div className="overflow-auto flex-1 pr-12 pb-2">
+                <div
+                  className="space-y-5 transition-all duration-200"
+                  style={{
+                    fontSize: `${Math.round(12 * sizeChartZoom)}px`,
+                    minWidth: `${Math.round(Math.max(1, sizeChartZoom) * 100)}%`,
+                  }}
+                >
+                  {/* SHIRT TABLE */}
+                  <div className="rounded-xl overflow-hidden border border-[#1F1C1A]/20">
+                    <div className="bg-[#1F1C1A] text-white text-center py-[0.65em] text-[1em] font-bold uppercase tracking-[0.2em]">
+                      Shirt (Inches — One Side Flat)
+                    </div>
+                    <table className="w-full text-[1em] text-center text-[#1F1C1A] border-collapse">
+                      <thead>
+                        <tr className="bg-[#F7F4EE] border-b border-[#EADBCE]">
+                          <th className="py-[0.6em] px-[0.75em] text-left font-bold uppercase tracking-wider border-r border-[#EADBCE]">
+                            Size
+                          </th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold border-r border-[#EADBCE]">XS</th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold border-r border-[#EADBCE]">S</th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold border-r border-[#EADBCE]">M</th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold border-r border-[#EADBCE]">L</th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold">XL</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EADBCE]">
+                        <tr className="bg-white">
+                          <td className="py-[0.6em] px-[0.75em] text-left font-semibold uppercase text-[#4A423D] border-r border-[#EADBCE]">
+                            US Size
+                          </td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold border-r border-[#EADBCE]">4</td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold border-r border-[#EADBCE]">6</td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold border-r border-[#EADBCE]">8</td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold border-r border-[#EADBCE]">10</td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold">12</td>
+                        </tr>
+                        <tr className="bg-[#FAF8F5]/60">
+                          <td className="py-[0.6em] px-[0.75em] text-left font-semibold uppercase text-[#4A423D] border-r border-[#EADBCE]">
+                            UK Size
+                          </td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold border-r border-[#EADBCE]">8</td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold border-r border-[#EADBCE]">10</td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold border-r border-[#EADBCE]">12</td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold border-r border-[#EADBCE]">14</td>
+                          <td className="py-[0.6em] px-[0.65em] font-semibold">16</td>
+                        </tr>
+                        <tr className="bg-white">
+                          <td className="py-[0.6em] px-[0.75em] text-left font-semibold uppercase text-[#4A423D] border-r border-[#EADBCE]">
+                            Shirt Length
+                          </td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">36&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">36&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">37&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">38&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em]">39&quot;</td>
+                        </tr>
+                        <tr className="bg-[#FAF8F5]/60">
+                          <td className="py-[0.6em] px-[0.75em] text-left font-bold uppercase text-[#1F1C1A] border-r border-[#EADBCE]">
+                            Shoulder
+                          </td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium border-r border-[#EADBCE]">14&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium border-r border-[#EADBCE]">14.5&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium border-r border-[#EADBCE]">15&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium border-r border-[#EADBCE]">15.5&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium">16.5&quot;</td>
+                        </tr>
+                        <tr className="bg-white">
+                          <td className="py-[0.6em] px-[0.75em] text-left font-bold uppercase text-[#1F1C1A] border-r border-[#EADBCE]">
+                            Chest (One Side)
+                          </td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium border-r border-[#EADBCE]">18.5&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium border-r border-[#EADBCE]">19.5&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium border-r border-[#EADBCE]">20.5&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium border-r border-[#EADBCE]">22.5&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] font-medium">24.5&quot;</td>
+                        </tr>
+                        <tr className="bg-[#FAF8F5]/60">
+                          <td className="py-[0.6em] px-[0.75em] text-left font-semibold uppercase text-[#4A423D] border-r border-[#EADBCE]">
+                            Hemline / Daman
+                          </td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">23&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">23&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">24&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">27&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em]">27&quot;</td>
+                        </tr>
+                        <tr className="bg-white">
+                          <td className="py-[0.6em] px-[0.75em] text-left font-semibold uppercase text-[#4A423D] border-r border-[#EADBCE]">
+                            Sleeve Length
+                          </td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">21&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">21&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">21&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">22&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em]">22&quot;</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* TROUSER TABLE */}
+                  <div className="rounded-xl overflow-hidden border border-[#1F1C1A]/20">
+                    <div className="bg-[#1F1C1A] text-white text-center py-[0.65em] text-[1em] font-bold uppercase tracking-[0.2em]">
+                      Trouser (Inches)
+                    </div>
+                    <table className="w-full text-[1em] text-center text-[#1F1C1A] border-collapse">
+                      <thead>
+                        <tr className="bg-[#F7F4EE] border-b border-[#EADBCE]">
+                          <th className="py-[0.6em] px-[0.75em] text-left font-bold uppercase tracking-wider border-r border-[#EADBCE]">
+                            Sizes
+                          </th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold border-r border-[#EADBCE]">XS</th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold border-r border-[#EADBCE]">S</th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold border-r border-[#EADBCE]">M</th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold border-r border-[#EADBCE]">L</th>
+                          <th className="py-[0.6em] px-[0.65em] font-bold">XL</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EADBCE]">
+                        <tr className="bg-white">
+                          <td className="py-[0.6em] px-[0.75em] text-left font-semibold uppercase text-[#4A423D] border-r border-[#EADBCE]">
+                            Waist
+                          </td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">26&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">28&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">30&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">32&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em]">34&quot;</td>
+                        </tr>
+                        <tr className="bg-[#FAF8F5]/60">
+                          <td className="py-[0.6em] px-[0.75em] text-left font-semibold uppercase text-[#4A423D] border-r border-[#EADBCE]">
+                            Length
+                          </td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">37&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">37.5&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">38&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em] border-r border-[#EADBCE]">38.5&quot;</td>
+                          <td className="py-[0.6em] px-[0.65em]">39.5&quot;</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <p className="text-[0.9em] text-[#7A7169] italic">
+                    Note: All measurements are in inches (one-side flat garment measurement for Chest &amp; Hemline) with slight tailoring tolerance.
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="mt-4 p-3 bg-[#FAF8F5] rounded-lg text-[11px] text-[#6F665F]">
+            <div className="mt-4 p-3 bg-[#FAF8F5] rounded-lg text-[11px] text-[#6F665F] border border-[#EADBCE]/60 shrink-0">
               <p className="font-semibold text-[#1F1C1A] mb-1">Unstitched Suits:</p>
               <p>
                 Unstitched fabrics include generous cut: 3.0 meters shirt fabric, 2.5 meters trouser fabric, and 2.5 meters dupatta,
@@ -788,10 +1131,14 @@ export const ProductDetails: React.FC<ProductDetailsProps> = ({
               </p>
             </div>
 
-            <div className="mt-5 text-right">
+            <div className="mt-4 flex items-center justify-between gap-3 shrink-0">
+              <p className="text-[11px] text-[#8C827A]">
+                Use side <strong className="text-[#1F1C1A]">+ / -</strong> icons to zoom chart
+              </p>
               <button
+                type="button"
                 onClick={() => setShowSizeGuide(false)}
-                className="px-5 py-2 rounded-lg bg-[#1F1C1A] text-white text-xs font-semibold"
+                className="px-5 py-2 rounded-lg bg-[#1F1C1A] hover:bg-[#B88E3E] text-white text-xs font-semibold transition"
               >
                 Close Guide
               </button>

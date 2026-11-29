@@ -123,10 +123,14 @@ export const ShopPage: React.FC<ShopPageProps> = ({
 
       // Subcategory filter (flexible matching for piece count or bottom type)
       if (selectedSubcategory !== 'All') {
+        const subLower = selectedSubcategory.toLowerCase();
+        const pieceShort = subLower.replace(/\s*piece$/, 'pc');
         const matchesSubcategory =
           p.subcategory === selectedSubcategory ||
-          p.type?.toLowerCase().includes(selectedSubcategory.toLowerCase()) ||
-          p.name.toLowerCase().includes(selectedSubcategory.toLowerCase());
+          p.type?.toLowerCase().includes(subLower) ||
+          p.type?.toLowerCase().includes(pieceShort) ||
+          p.name.toLowerCase().includes(subLower) ||
+          p.name.toLowerCase().includes(pieceShort);
         if (!matchesSubcategory) {
           return false;
         }
@@ -320,7 +324,10 @@ export const ShopPage: React.FC<ShopPageProps> = ({
           </div>
 
           {/* Subcategory (if applicable) */}
-          {(selectedCategory === 'Summer Wear' || selectedCategory === 'Winter Wear' || selectedCategory === 'Stitched') && (
+          {(selectedCategory === 'Summer Wear' ||
+            selectedCategory === 'Winter Wear' ||
+            selectedCategory === 'Stitched' ||
+            selectedCategory === 'Unstitched') && (
             <div className="pt-4 border-t border-[#F2ECE6]">
               <label className="block text-xs font-bold text-[#1F1C1A] uppercase tracking-wider mb-2.5">
                 Piece / Silhouette
@@ -638,7 +645,10 @@ export const ShopPage: React.FC<ShopPageProps> = ({
               </div>
 
               {/* Piece / Silhouette Subcategory */}
-              {(selectedCategory === 'Summer Wear' || selectedCategory === 'Winter Wear' || selectedCategory === 'Stitched') && (
+              {(selectedCategory === 'Summer Wear' ||
+                selectedCategory === 'Winter Wear' ||
+                selectedCategory === 'Stitched' ||
+                selectedCategory === 'Unstitched') && (
                 <div className="pt-4 border-t border-[#F2ECE6]">
                   <label className="block text-xs font-bold text-[#1F1C1A] mb-2 uppercase">
                     Piece / Silhouette
