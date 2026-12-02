@@ -12,7 +12,7 @@ import {
   sendEmailVerification,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore/lite';
 import {
   auth,
   db,
@@ -108,24 +108,86 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-async function verifyAdminWithBackend(firebaseUser: User): Promise<boolean> {
+interface BackendAdminVerifyResult {
+  authorized: boolean;
+  reason?: string;
+}
+
+async function verifyAdminWithBackend(
+  firebaseUser: User,
+  forceRefresh = false
+): Promise<BackendAdminVerifyResult> {
   if (!firebaseUser || firebaseUser.email?.toLowerCase() !== AUTHORIZED_ADMIN_EMAIL) {
-    return false;
+    return { authorized: false, reason: 'Access denied. Unauthorized account.' };
   }
-  try {
-    const token = await firebaseUser.getIdToken();
+
+  const attemptVerify = async (refreshToken: boolean, method: 'POST' | 'GET'): Promise<BackendAdminVerifyResult & { retryable?: boolean }> => {
+    const token = await firebaseUser.getIdToken(refreshToken);
     const response = await fetch('/api/auth/verify-admin', {
-      method: 'POST',
+      method,
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
+        'X-Firebase-Auth': token,
       },
     });
-    if (!response.ok) return false;
-    const data = await response.json();
-    return Boolean(data?.success && data?.authorized === true);
-  } catch {
-    return false;
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {
+        authorized: false,
+        retryable: true,
+        reason:
+          'Session verification received an unexpected server response. Please refresh the page and sign in again.',
+      };
+    }
+
+    const data = await response.json().catch(() => null);
+    if (response.ok && data?.success && data?.authorized === true) {
+      return { authorized: true };
+    }
+
+    const serverMsg = typeof data?.error === 'string' ? data.error : '';
+    return {
+      authorized: false,
+      retryable: response.status === 401 || response.status >= 500,
+      reason: serverMsg || `Backend authorization check failed (${response.status}).`,
+    };
+  };
+
+  try {
+    const first = await attemptVerify(forceRefresh, 'POST');
+    if (first.authorized) return { authorized: true };
+
+    if (first.retryable) {
+      // Retry once with a force-refreshed Firebase ID token (and GET fallback if POST was intercepted)
+      const second = await attemptVerify(true, 'POST');
+      if (second.authorized) return { authorized: true };
+
+      const third = await attemptVerify(true, 'GET');
+      if (third.authorized) return { authorized: true };
+
+      console.warn('[AUTH] Admin backend verification failed after retry:', third.reason || second.reason);
+      return { authorized: false, reason: third.reason || second.reason };
+    }
+
+    // If 403 happened with an unrefreshed token (e.g. email was just verified), retry once with a fresh token
+    if (!forceRefresh) {
+      const refreshed = await attemptVerify(true, 'POST');
+      if (refreshed.authorized) return { authorized: true };
+      console.warn('[AUTH] Admin backend verification denied:', refreshed.reason);
+      return { authorized: false, reason: refreshed.reason };
+    }
+
+    console.warn('[AUTH] Admin backend verification denied:', first.reason);
+    return { authorized: false, reason: first.reason };
+  } catch (err: any) {
+    console.warn('[AUTH] Admin backend verification network error:', err?.message || err);
+    return {
+      authorized: false,
+      reason: 'Could not reach the verification server. Please check your connection and try again.',
+    };
   }
 }
 
@@ -227,7 +289,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(currentUser);
       try {
         if (currentUser) {
-          const backendAdminOk = await verifyAdminWithBackend(currentUser);
+          const verification = await verifyAdminWithBackend(currentUser, false);
+          const backendAdminOk = verification.authorized;
           setIsAdmin(backendAdminOk);
           setAdminVerified(backendAdminOk);
           await loadOrCreateUserProfile(currentUser, backendAdminOk);
@@ -471,27 +534,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (adminMode) {
-      const signedInEmail = (result.user.email || '').trim().toLowerCase();
-      if (signedInEmail !== AUTHORIZED_ADMIN_EMAIL || !result.user.emailVerified) {
+      await result.user.reload().catch(() => {});
+      const activeAdminUser = auth.currentUser || result.user;
+      const signedInEmail = (activeAdminUser.email || '').trim().toLowerCase();
+      if (signedInEmail !== AUTHORIZED_ADMIN_EMAIL || !activeAdminUser.emailVerified) {
         await fbSignOut(auth);
         setIsAdmin(false);
         setAdminVerified(false);
         throw new Error('Access denied. Invalid administrator credentials or unauthorized account.');
       }
-      const backendAuthorized = await verifyAdminWithBackend(result.user);
-      if (!backendAuthorized) {
+      const verification = await verifyAdminWithBackend(activeAdminUser, true);
+      if (!verification.authorized) {
         await fbSignOut(auth);
         setIsAdmin(false);
         setAdminVerified(false);
-        throw new Error('Backend authorization check failed. Access denied.');
+        throw new Error(verification.reason || 'Backend authorization check failed. Access denied.');
       }
-      await result.user.getIdToken(true);
+      await activeAdminUser.getIdToken(true);
       setIsAdmin(true);
       setAdminVerified(true);
+      await loadOrCreateUserProfile(activeAdminUser, true);
       return true;
     }
 
-    const isBackendAdmin = await verifyAdminWithBackend(result.user);
+    const verification = await verifyAdminWithBackend(result.user, false);
+    const isBackendAdmin = verification.authorized;
     setIsAdmin(isBackendAdmin);
     setAdminVerified(isBackendAdmin);
     await loadOrCreateUserProfile(result.user, isBackendAdmin);
@@ -521,7 +588,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       provider.setCustomParameters({ prompt: 'select_account' });
       const result = await signInWithPopup(auth, provider);
       if (result.user) {
-        const isBackendAdmin = await verifyAdminWithBackend(result.user);
+        const verification = await verifyAdminWithBackend(result.user, false);
+        const isBackendAdmin = verification.authorized;
         setIsAdmin(isBackendAdmin);
         setAdminVerified(isBackendAdmin);
         await loadOrCreateUserProfile(result.user, isBackendAdmin);
@@ -553,7 +621,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInWithEmail = async (email: string, pass: string) => {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), pass);
     if (cred.user) {
-      const isBackendAdmin = await verifyAdminWithBackend(cred.user);
+      const verification = await verifyAdminWithBackend(cred.user, false);
+      const isBackendAdmin = verification.authorized;
       setIsAdmin(isBackendAdmin);
       setAdminVerified(isBackendAdmin);
       await loadOrCreateUserProfile(cred.user, isBackendAdmin);
@@ -618,7 +687,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Authentication failed.');
     }
 
-    const signedInEmail = (cred.user.email || '').trim().toLowerCase();
+    // Reload user record from Firebase Auth so newly verified email status is reflected immediately
+    await cred.user.reload().catch(() => {});
+    const activeAdminUser = auth.currentUser || cred.user;
+    const signedInEmail = (activeAdminUser.email || '').trim().toLowerCase();
 
     // Immediately reject and sign out any non-authorized email without exposing the admin address
     if (signedInEmail !== AUTHORIZED_ADMIN_EMAIL) {
@@ -628,9 +700,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Access denied. Invalid administrator credentials or unauthorized account.');
     }
 
-    if (!cred.user.emailVerified) {
+    if (!activeAdminUser.emailVerified) {
       try {
-        await sendEmailVerification(cred.user);
+        await sendEmailVerification(activeAdminUser);
       } catch {
         // Ignore rate limits
       }
@@ -642,19 +714,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
     }
 
-    // Cryptographically verify admin authorization with Express backend
-    const backendAuthorized = await verifyAdminWithBackend(cred.user);
-    if (!backendAuthorized) {
+    // Cryptographically verify admin authorization with Express backend using a freshly minted ID token
+    const verification = await verifyAdminWithBackend(activeAdminUser, true);
+    if (!verification.authorized) {
       await fbSignOut(auth);
       setIsAdmin(false);
       setAdminVerified(false);
-      throw new Error('Backend authorization check failed. Access denied.');
+      throw new Error(verification.reason || 'Backend authorization check failed. Access denied.');
     }
 
     // Refresh token once to pick up synced custom claims if Firebase Admin SDK updated them
-    await cred.user.getIdToken(true);
+    await activeAdminUser.getIdToken(true);
     setIsAdmin(true);
     setAdminVerified(true);
+    await loadOrCreateUserProfile(activeAdminUser, true);
   };
 
   const signInAdminWithGoogle = async (): Promise<boolean> => {
@@ -675,25 +748,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return false;
       }
 
-      const signedInEmail = (result.user.email || '').trim().toLowerCase();
-      if (signedInEmail !== AUTHORIZED_ADMIN_EMAIL || !result.user.emailVerified) {
+      await result.user.reload().catch(() => {});
+      const activeAdminUser = auth.currentUser || result.user;
+      const signedInEmail = (activeAdminUser.email || '').trim().toLowerCase();
+      if (signedInEmail !== AUTHORIZED_ADMIN_EMAIL || !activeAdminUser.emailVerified) {
         await fbSignOut(auth);
         setIsAdmin(false);
         setAdminVerified(false);
         throw new Error('Access denied. Invalid administrator credentials or unauthorized account.');
       }
 
-      const backendAuthorized = await verifyAdminWithBackend(result.user);
-      if (!backendAuthorized) {
+      const verification = await verifyAdminWithBackend(activeAdminUser, true);
+      if (!verification.authorized) {
         await fbSignOut(auth);
         setIsAdmin(false);
         setAdminVerified(false);
-        throw new Error('Backend authorization check failed. Access denied.');
+        throw new Error(verification.reason || 'Backend authorization check failed. Access denied.');
       }
 
-      await result.user.getIdToken(true);
+      await activeAdminUser.getIdToken(true);
       setIsAdmin(true);
       setAdminVerified(true);
+      await loadOrCreateUserProfile(activeAdminUser, true);
       return true;
     } catch (err: any) {
       if (

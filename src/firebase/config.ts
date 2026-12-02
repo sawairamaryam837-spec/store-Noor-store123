@@ -4,23 +4,21 @@ import {
   getFirestore,
   initializeFirestore,
   doc,
-  getDocFromServer,
+  getDoc,
   Firestore,
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
 /* CRITICAL: The app will break without the firestoreDatabaseId argument.
-   Force long-polling so responses close immediately and do not hang behind buffering proxies, antivirus software, or restricted iframes/networks. */
+   Use Firestore Lite (direct HTTPS REST fetch) so queries and writes complete reliably without hanging on WebChannel streams behind restrictive proxies, antivirus scanners, or mobile networks. */
 function createFirestoreDb(): Firestore {
   try {
     return initializeFirestore(
       app,
       {
-        experimentalForceLongPolling: true,
-        experimentalLongPollingOptions: { timeoutSeconds: 15 },
         ignoreUndefinedProperties: true,
       },
       firebaseConfig.firestoreDatabaseId
@@ -81,13 +79,13 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Validate Connection on Boot (only when browser reports online)
+// Validate Connection on Boot (direct REST check via Firestore Lite, only when online)
 async function testConnection() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return;
   }
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDoc(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.warn('Firebase connection check: client is offline or network restricted.');

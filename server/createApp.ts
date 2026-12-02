@@ -196,13 +196,29 @@ export function createApiApp(options: AppOptions = {}) {
     }
   }
 
-  // CORS & Security headers (allow Firebase OAuth popups to retain window.opener)
+  // CORS & Security headers (strict origin matching with credentials; allow Firebase OAuth popups to retain window.opener)
   app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*');
+    const origin = req.headers.origin;
+    const forwardedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    if (origin && typeof origin === 'string') {
+      try {
+        const parsedOrigin = new URL(origin);
+        const isSameHost = forwardedHost && parsedOrigin.host.toLowerCase() === forwardedHost.toLowerCase();
+        const isLocalDev =
+          parsedOrigin.hostname === 'localhost' || parsedOrigin.hostname === '127.0.0.1';
+        if (isSameHost || isLocalDev) {
+          res.header('Access-Control-Allow-Origin', origin);
+          res.header('Access-Control-Allow-Credentials', 'true');
+          res.header('Vary', 'Origin');
+        }
+      } catch {
+        // Ignore malformed Origin headers
+      }
+    }
     res.header('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
     res.header(
       'Access-Control-Allow-Headers',
-      'Origin, X-Requested-With, Content-Type, Accept, Authorization'
+      'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Firebase-Auth'
     );
     res.header('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     if (req.method === 'OPTIONS') {

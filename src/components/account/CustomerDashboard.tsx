@@ -17,7 +17,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useStore } from '../../context/StoreContext';
 import { Order, Product } from '../../types';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore/lite';
 import { db, auth } from '../../firebase/config';
 
 interface CustomerDashboardProps {
@@ -140,27 +140,38 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
       }
     })();
 
-    // 2. Real-time Firestore listener filtered strictly to userId == user.uid
-    const q = query(collection(db, 'orders'), where('userId', '==', user.uid));
-    const unsub = onSnapshot(
-      q,
-      (snapshot) => {
+    // 2. Direct HTTPS REST Firestore orders fetch (avoids WebChannel 10s watch-stream timeouts)
+    const fetchFirestoreOrders = async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      try {
+        const q = query(collection(db, 'orders'), where('userId', '==', user.uid));
+        const snapshot = await getDocs(q);
+        if (!mounted) return;
         const userOrds: Order[] = [];
         snapshot.forEach((d) => {
           userOrds.push({ ...d.data(), id: d.id } as Order);
         });
         mergeCustomerOrders(userOrds);
-        if (mounted) setLoadingOrders(false);
-      },
-      (err) => {
+      } catch (err) {
         console.warn('Orders fetch note:', err);
+      } finally {
         if (mounted) setLoadingOrders(false);
       }
-    );
+    };
+
+    fetchFirestoreOrders();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchFirestoreOrders();
+      }
+    }, 30000);
+    const handleFocus = () => fetchFirestoreOrders();
+    window.addEventListener('focus', handleFocus);
 
     return () => {
       mounted = false;
-      unsub();
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
     };
   }, [user, getIdToken]);
 

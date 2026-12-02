@@ -1,4 +1,4 @@
-import { doc, setDoc, getDocs, collection, writeBatch } from 'firebase/firestore';
+import { doc, setDoc, getDocs, collection, writeBatch } from 'firebase/firestore/lite';
 import { db, auth } from './config';
 import { Category, StoreSettings, Coupon } from '../types';
 import { INITIAL_PRODUCTS } from '../data/productsCatalog';

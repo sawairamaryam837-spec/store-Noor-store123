@@ -7,7 +7,7 @@ import {
   setDoc,
   deleteDoc,
   updateDoc,
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import { onAuthStateChanged } from 'firebase/auth';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase/config';
 import { Product, Category, StoreSettings } from '../types';

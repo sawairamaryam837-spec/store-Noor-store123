@@ -15,7 +15,7 @@ import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useStore } from '../../context/StoreContext';
 import { CustomerInfo, Order, OrderItem } from '../../types';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore/lite';
 import { db } from '../../firebase/config';
 
 interface CheckoutPageProps {

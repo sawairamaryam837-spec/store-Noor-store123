@@ -40,14 +40,14 @@ import { useStore } from '../../context/StoreContext';
 import { Product, Order, Category, ColorVariation, SizeStock, OrderStatus, UserProfile } from '../../types';
 import {
   collection,
-  onSnapshot,
+  getDocs,
   doc,
   updateDoc,
   deleteDoc,
   query,
   orderBy,
   writeBatch,
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import { db, auth } from '../../firebase/config';
 import { INITIAL_PRODUCTS } from '../../firebase/seed';
 import { AdminLoginPage } from './AdminLoginPage';
@@ -302,11 +302,14 @@ export const AdminDashboard: React.FC<{ onExit: () => void }> = ({ onExit }) => 
       try {
         const token = await getIdToken();
         if (!token || !isMounted) return;
-        const headers = { Authorization: `Bearer ${token}` };
+        const headers = {
+          Authorization: `Bearer ${token}`,
+          'X-Firebase-Auth': token,
+        };
 
         const [ordersRes, customersRes] = await Promise.all([
-          fetch('/api/orders', { headers }),
-          fetch('/api/admin/customers', { headers }),
+          fetch('/api/orders', { headers, credentials: 'include' }),
+          fetch('/api/admin/customers', { headers, credentials: 'include' }),
         ]);
 
         if (ordersRes.ok) {
@@ -340,48 +343,51 @@ export const AdminDashboard: React.FC<{ onExit: () => void }> = ({ onExit }) => 
       }
     })();
 
-    // 2. Real-time Firestore orders listener
-    const ordersQ = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
-    const unsubOrders = onSnapshot(
-      ordersQ,
-      (snapshot) => {
+    // 2. Direct HTTPS REST Firestore orders & registered users fetch (avoids WebChannel 10s timeouts)
+    const fetchAdminFirestoreData = async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      try {
+        const ordersQ = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
+        const [ordersSnap, usersSnap] = await Promise.all([
+          getDocs(ordersQ),
+          getDocs(collection(db, 'users')),
+        ]);
         if (!isMounted) return;
+
         const ords: Order[] = [];
-        snapshot.forEach((d) => {
+        ordersSnap.forEach((d) => {
           ords.push({ ...d.data(), id: d.id } as Order);
         });
         mergeAndSetOrders(ords);
         setLoadingOrders(false);
-      },
-      (err) => {
-        console.warn('Orders snapshot warning:', err);
-        if (isMounted) setLoadingOrders(false);
-      }
-    );
 
-    // 3. Real-time Firestore registered users listener
-    const unsubUsers = onSnapshot(
-      collection(db, 'users'),
-      (snapshot) => {
-        if (!isMounted) return;
         const usersList: UserProfile[] = [];
-        snapshot.forEach((d) => {
+        usersSnap.forEach((d) => {
           const u = d.data() as UserProfile;
           if (u.role !== 'admin') {
             usersList.push({ ...u, uid: d.id });
           }
         });
         mergeRegisteredUsers(usersList);
-      },
-      (err) => {
-        console.warn('Users snapshot warning:', err);
+      } catch (err) {
+        console.warn('Admin Firestore sync warning:', err);
+        if (isMounted) setLoadingOrders(false);
       }
-    );
+    };
+
+    fetchAdminFirestoreData();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchAdminFirestoreData();
+      }
+    }, 30000);
+    const handleFocus = () => fetchAdminFirestoreData();
+    window.addEventListener('focus', handleFocus);
 
     return () => {
       isMounted = false;
-      unsubOrders();
-      unsubUsers();
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
     };
   }, [isAdmin, adminVerified, getIdToken]);
 

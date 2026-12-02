@@ -86,21 +86,34 @@ async function fetchGoogleSecureTokenCerts(): Promise<Record<string, string>> {
     return certCache.certs;
   }
 
-  const response = await fetch(GOOGLE_CERTS_URL);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch Firebase public certificates (${response.status})`);
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(GOOGLE_CERTS_URL);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch Firebase public certificates (${response.status})`);
+      }
+
+      const certs = (await response.json()) as Record<string, string>;
+      const cacheControl = response.headers.get('cache-control') || '';
+      const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+      const maxAgeMs = maxAgeMatch ? Number(maxAgeMatch[1]) * 1000 : 3600 * 1000;
+
+      certCache = {
+        certs,
+        expiresAt: now + Math.max(60_000, maxAgeMs),
+      };
+      return certs;
+    } catch (err) {
+      lastError = err;
+    }
   }
 
-  const certs = (await response.json()) as Record<string, string>;
-  const cacheControl = response.headers.get('cache-control') || '';
-  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
-  const maxAgeMs = maxAgeMatch ? Number(maxAgeMatch[1]) * 1000 : 3600 * 1000;
-
-  certCache = {
-    certs,
-    expiresAt: now + Math.max(60_000, maxAgeMs),
-  };
-  return certs;
+  // Fallback to stale cached certificates if Google's endpoint had a transient outage
+  if (certCache?.certs) {
+    return certCache.certs;
+  }
+  throw lastError instanceof Error ? lastError : new Error('Failed to fetch Firebase public certificates.');
 }
 
 function decodeBase64Url(input: string): Buffer {
@@ -129,21 +142,35 @@ export async function verifyFirebaseIdToken(
   }
 
   // If Firebase Admin SDK is initialized and no custom test provider was injected, use Admin SDK
+  // Note: Omit checkRevoked (which requires IAM permissions unavailable on Starter Tier projects)
   if (adminSdkReady && !customCertProvider) {
-    const decoded = await getAuth().verifyIdToken(token, true);
-    const email = (decoded.email || '').trim().toLowerCase();
-    const emailVerified = decoded.email_verified === true;
-    const isAdmin =
-      email === AUTHORIZED_ADMIN_EMAIL && (emailVerified || decoded.admin === true);
+    try {
+      const decoded = await getAuth().verifyIdToken(token);
+      const email = (decoded.email || '').trim().toLowerCase();
+      const emailVerified = decoded.email_verified === true;
+      const isAdmin =
+        email === AUTHORIZED_ADMIN_EMAIL && (emailVerified || decoded.admin === true);
 
-    return {
-      uid: decoded.uid,
-      email,
-      emailVerified,
-      isAdmin,
-      role: isAdmin ? 'admin' : 'customer',
-      customClaims: decoded,
-    };
+      return {
+        uid: decoded.uid,
+        email,
+        emailVerified,
+        isAdmin,
+        role: isAdmin ? 'admin' : 'customer',
+        customClaims: decoded,
+      };
+    } catch (sdkErr: any) {
+      const code = String(sdkErr?.code || '');
+      // Re-throw genuine token rejection errors; fall back to X.509 cert verification on IAM/SDK setup errors
+      if (
+        code.startsWith('auth/id-token-') ||
+        code === 'auth/argument-error' ||
+        code === 'auth/user-disabled'
+      ) {
+        throw sdkErr;
+      }
+      console.warn('[AUTH] Admin SDK verifyIdToken fallback to X.509 certs:', sdkErr?.message || code);
+    }
   }
 
   const [headerB64, payloadB64, signatureB64] = parts;
@@ -269,9 +296,17 @@ export function createAuthMiddlewares(customVerifier?: TokenVerifierFn) {
 
   const extractBearerToken = (req: express.Request): string | null => {
     const header = req.headers.authorization;
-    if (!header || typeof header !== 'string') return null;
-    const match = header.match(/^Bearer\s+(.+)$/i);
-    return match ? match[1].trim() : null;
+    if (header && typeof header === 'string') {
+      const match = header.match(/^Bearer\s+(.+)$/i);
+      if (match && match[1].trim()) {
+        return match[1].trim();
+      }
+    }
+    const fallbackHeader = req.headers['x-firebase-auth'];
+    if (fallbackHeader && typeof fallbackHeader === 'string' && fallbackHeader.trim()) {
+      return fallbackHeader.trim();
+    }
+    return null;
   };
 
   const requireAuth = async (
@@ -291,6 +326,7 @@ export function createAuthMiddlewares(customVerifier?: TokenVerifierFn) {
       req.authUser = verifiedUser;
       return next();
     } catch (err) {
+      console.warn('[AUTH] requireAuth rejected token:', (err as Error).message);
       return res.status(401).json({
         success: false,
         error: (err as Error).message || 'Invalid or expired authentication session.',
@@ -320,15 +356,22 @@ export function createAuthMiddlewares(customVerifier?: TokenVerifierFn) {
         verifiedUser.emailVerified === true || verifiedUser.customClaims?.admin === true;
 
       if (!isAuthorizedEmail || !isVerifiedClaimOrEmail || !verifiedUser.isAdmin) {
+        console.warn(
+          '[AUTH] requireAdmin denied access:',
+          !isAuthorizedEmail ? 'email_mismatch' : 'email_not_verified'
+        );
         // Never leak the authorized admin email in unauthorized responses
         return res.status(403).json({
           success: false,
-          error: 'Access denied. Unauthorized account.',
+          error: !isAuthorizedEmail
+            ? 'Access denied. Unauthorized account.'
+            : 'Administrator email verification is not active in your current session. Please verify your email and sign in again.',
         });
       }
 
       return next();
     } catch (err) {
+      console.warn('[AUTH] requireAdmin token verification failed:', (err as Error).message);
       return res.status(401).json({
         success: false,
         error: (err as Error).message || 'Invalid or expired administrator session.',
@@ -342,7 +385,8 @@ export function createAuthMiddlewares(customVerifier?: TokenVerifierFn) {
     next: express.NextFunction
   ) => {
     const header = req.headers.authorization;
-    if (!header) {
+    const fallbackHeader = req.headers['x-firebase-auth'];
+    if (!header && !fallbackHeader) {
       req.authUser = null;
       return next();
     }
