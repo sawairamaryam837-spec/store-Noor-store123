@@ -12,7 +12,7 @@ import {
   sendEmailVerification,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore/lite';
+import { collection, doc, getDoc, getDocs, limit, query, setDoc, updateDoc } from 'firebase/firestore/lite';
 import {
   auth,
   db,
@@ -113,6 +113,68 @@ interface BackendAdminVerifyResult {
   reason?: string;
 }
 
+/**
+ * Server-enforced fallback verification for frontend-only / local Vite / static deployments
+ * where Express `/api/*` routes are not mounted and serve SPA HTML instead of JSON.
+ * Validates fresh Firebase ID token claims and executes a live Cloud Firestore query on the
+ * admin-only `admins` collection (`allow list: if isAdminToken()` in firestore.rules), so
+ * authorization is still cryptographically enforced on Google's servers.
+ */
+async function verifyAdminViaFirebaseFallback(
+  firebaseUser: User
+): Promise<BackendAdminVerifyResult> {
+  try {
+    const tokenResult = await firebaseUser.getIdTokenResult(true);
+    const claimsEmail = String(tokenResult.claims.email || firebaseUser.email || '')
+      .trim()
+      .toLowerCase();
+    const emailVerified = tokenResult.claims.email_verified === true;
+    const hasAdminClaim = tokenResult.claims.admin === true;
+
+    if (claimsEmail !== AUTHORIZED_ADMIN_EMAIL) {
+      return { authorized: false, reason: 'Access denied. Unauthorized account.' };
+    }
+
+    if (!emailVerified && !hasAdminClaim) {
+      return {
+        authorized: false,
+        reason:
+          'Administrator email verification is required. Please verify your email and sign in again.',
+      };
+    }
+
+    // Live server-side Firestore Security Rules check (`allow list: if isAdminToken()`).
+    // Any non-admin or unverified token is rejected with `permission-denied` by Cloud Firestore.
+    await getDocs(query(collection(db, 'admins'), limit(1)));
+
+    // Best-effort sync of verified admin record (non-blocking)
+    setDoc(
+      doc(db, 'admins', firebaseUser.uid),
+      {
+        email: claimsEmail,
+        role: 'admin',
+        verifiedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    ).catch(() => {});
+
+    return { authorized: true };
+  } catch (err: any) {
+    const code = String(err?.code || '');
+    if (code === 'permission-denied' || String(err?.message || '').includes('PERMISSION_DENIED')) {
+      return {
+        authorized: false,
+        reason: 'Access denied. Server security rules rejected administrator verification.',
+      };
+    }
+    console.warn('[AUTH] Firebase fallback admin verification error:', code || err?.message);
+    return {
+      authorized: false,
+      reason: 'Could not verify administrator session with Firebase. Please check your connection and try again.',
+    };
+  }
+}
+
 async function verifyAdminWithBackend(
   firebaseUser: User,
   forceRefresh = false
@@ -121,7 +183,16 @@ async function verifyAdminWithBackend(
     return { authorized: false, reason: 'Access denied. Unauthorized account.' };
   }
 
-  const attemptVerify = async (refreshToken: boolean, method: 'POST' | 'GET'): Promise<BackendAdminVerifyResult & { retryable?: boolean }> => {
+  type AttemptResult = BackendAdminVerifyResult & {
+    expressDenied?: boolean;
+    expressUnavailable?: boolean;
+    retryableToken?: boolean;
+  };
+
+  const attemptVerify = async (
+    refreshToken: boolean,
+    method: 'POST' | 'GET'
+  ): Promise<AttemptResult> => {
     const token = await firebaseUser.getIdToken(refreshToken);
     const response = await fetch('/api/auth/verify-admin', {
       method,
@@ -133,13 +204,17 @@ async function verifyAdminWithBackend(
       },
     });
 
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    // Static / Vite-only servers return HTML (index.html) or 404/405 for /api/* routes
+    if (
+      !contentType.includes('application/json') ||
+      response.status === 404 ||
+      response.status === 405
+    ) {
       return {
         authorized: false,
-        retryable: true,
-        reason:
-          'Session verification received an unexpected server response. Please refresh the page and sign in again.',
+        expressUnavailable: true,
+        reason: 'Express backend API is not active on this host.',
       };
     }
 
@@ -149,9 +224,18 @@ async function verifyAdminWithBackend(
     }
 
     const serverMsg = typeof data?.error === 'string' ? data.error : '';
+    if (response.status === 401 || response.status === 403) {
+      return {
+        authorized: false,
+        expressDenied: true,
+        retryableToken: !refreshToken,
+        reason: serverMsg || `Backend authorization check failed (${response.status}).`,
+      };
+    }
+
     return {
       authorized: false,
-      retryable: response.status === 401 || response.status >= 500,
+      expressUnavailable: response.status >= 500,
       reason: serverMsg || `Backend authorization check failed (${response.status}).`,
     };
   };
@@ -160,34 +244,35 @@ async function verifyAdminWithBackend(
     const first = await attemptVerify(forceRefresh, 'POST');
     if (first.authorized) return { authorized: true };
 
-    if (first.retryable) {
-      // Retry once with a force-refreshed Firebase ID token (and GET fallback if POST was intercepted)
-      const second = await attemptVerify(true, 'POST');
-      if (second.authorized) return { authorized: true };
-
-      const third = await attemptVerify(true, 'GET');
-      if (third.authorized) return { authorized: true };
-
-      console.warn('[AUTH] Admin backend verification failed after retry:', third.reason || second.reason);
-      return { authorized: false, reason: third.reason || second.reason };
+    // Explicit Express 401/403 denial: retry once only if token wasn't freshly minted, never bypass via fallback
+    if (first.expressDenied) {
+      if (first.retryableToken) {
+        const refreshed = await attemptVerify(true, 'POST');
+        if (refreshed.authorized) return { authorized: true };
+        console.warn('[AUTH] Admin backend verification denied:', refreshed.reason);
+        return { authorized: false, reason: refreshed.reason };
+      }
+      console.warn('[AUTH] Admin backend verification denied:', first.reason);
+      return { authorized: false, reason: first.reason };
     }
 
-    // If 403 happened with an unrefreshed token (e.g. email was just verified), retry once with a fresh token
-    if (!forceRefresh) {
-      const refreshed = await attemptVerify(true, 'POST');
-      if (refreshed.authorized) return { authorized: true };
-      console.warn('[AUTH] Admin backend verification denied:', refreshed.reason);
-      return { authorized: false, reason: refreshed.reason };
+    // If POST hit HTML/404/405/5xx, try GET once before falling back to Firebase Auth + Firestore rules
+    if (first.expressUnavailable) {
+      const getCheck = await attemptVerify(true, 'GET');
+      if (getCheck.authorized) return { authorized: true };
+      if (getCheck.expressDenied) {
+        console.warn('[AUTH] Admin backend verification denied on GET:', getCheck.reason);
+        return { authorized: false, reason: getCheck.reason };
+      }
+      console.info('[AUTH] Express /api/auth/verify-admin unavailable; using Firebase + Firestore rules verification.');
+      return verifyAdminViaFirebaseFallback(firebaseUser);
     }
 
-    console.warn('[AUTH] Admin backend verification denied:', first.reason);
     return { authorized: false, reason: first.reason };
   } catch (err: any) {
-    console.warn('[AUTH] Admin backend verification network error:', err?.message || err);
-    return {
-      authorized: false,
-      reason: 'Could not reach the verification server. Please check your connection and try again.',
-    };
+    // Network/connection error reaching local Express API -> fall back to server-enforced Firebase + Firestore rules check
+    console.info('[AUTH] Express API unreachable; using Firebase + Firestore rules verification:', err?.message || err);
+    return verifyAdminViaFirebaseFallback(firebaseUser);
   }
 }
 

@@ -125,9 +125,13 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({
         const token = await getIdToken();
         if (!token) return;
         const resp = await fetch('/api/my-orders', {
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'include',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'X-Firebase-Auth': token,
+          },
         });
-        if (resp.ok) {
+        if (resp.ok && (resp.headers.get('content-type') || '').includes('application/json')) {
           const data = await resp.json();
           if (data?.success && Array.isArray(data.orders)) {
             mergeCustomerOrders(data.orders);

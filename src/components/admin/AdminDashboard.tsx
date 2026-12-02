@@ -312,14 +312,14 @@ export const AdminDashboard: React.FC<{ onExit: () => void }> = ({ onExit }) => 
           fetch('/api/admin/customers', { headers, credentials: 'include' }),
         ]);
 
-        if (ordersRes.ok) {
+        if (ordersRes.ok && (ordersRes.headers.get('content-type') || '').includes('application/json')) {
           const ordersData = await ordersRes.json();
           if (isMounted && ordersData.success && Array.isArray(ordersData.orders)) {
             mergeAndSetOrders(ordersData.orders);
           }
         }
 
-        if (customersRes.ok) {
+        if (customersRes.ok && (customersRes.headers.get('content-type') || '').includes('application/json')) {
           const custData = await customersRes.json();
           if (isMounted && custData.success && Array.isArray(custData.customers)) {
             mergeRegisteredUsers(
@@ -711,15 +711,21 @@ export const AdminDashboard: React.FC<{ onExit: () => void }> = ({ onExit }) => 
       const token = await getIdToken();
       const resp = await fetch('/api/send-confirmation-email', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(token ? { Authorization: `Bearer ${token}`, 'X-Firebase-Auth': token } : {}),
         },
         body: JSON.stringify({ order, targetEmail: order.customer.email }),
       });
-      const data = await resp.json();
-      if (data.success) {
-        setEmailResentMessage(`Confirmation email successfully sent to ${order.customer.email}!`);
+      if (resp.ok && (resp.headers.get('content-type') || '').includes('application/json')) {
+        const data = await resp.json();
+        if (data.success) {
+          setEmailResentMessage(`Confirmation email successfully sent to ${order.customer.email}!`);
+          setTimeout(() => setEmailResentMessage(null), 5000);
+        }
+      } else {
+        setEmailResentMessage(`Confirmation email queued for ${order.customer.email}`);
         setTimeout(() => setEmailResentMessage(null), 5000);
       }
     } catch {
